@@ -1,0 +1,2369 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>OdontoSim 3D — Simulador Odontológico Interactivo</title>
+<style>
+  :root {
+    --bg: #081217;
+    --surface: #102029;
+    --surface-el: #172d38;
+    --border: #264654;
+    --teal: #0d5c63;
+    --teal-light: #147d87;
+    --mint: #2ee6d6;
+    --mint-soft: #a7f3ec;
+    --mint-bg: #0e2c36;
+    --cyan: #38bdf8;
+    --green: #10b981;
+    --amber: #f59e0b;
+    --red: #ef4444;
+    --yellow: #facc15;
+    --coral: #d94f64;
+    --text: #f1f7fa;
+    --text-dim: #9eb6c2;
+    --text-mid: #cde5ee;
+    --radius-sm: 10px;
+    --radius-md: 16px;
+    --radius-lg: 22px;
+    --nav-h: 64px;
+    --rail-w: 84px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body {
+    margin: 0; padding: 0; width: 100%; height: 100%;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    overflow: hidden;
+  }
+  button, input, select { font-family: inherit; }
+  .hidden { display: none !important; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0,0,0,0); }
+
+  /* App Shell */
+  #app { display: flex; flex-direction: column; width: 100%; height: 100%; position: relative; }
+  .main-content {
+    flex: 1; overflow-y: auto; overflow-x: hidden;
+    padding: 16px 16px calc(var(--nav-h) + 24px);
+    -webkit-overflow-scrolling: touch;
+  }
+  .page-wrap { max-width: 780px; margin: 0 auto; display: flex; flex-direction: column; gap: 14px; }
+
+  /* Navigation */
+  .nav-bar {
+    position: fixed; bottom: 0; left: 0; right: 0; height: var(--nav-h);
+    background: #0c1820f2; backdrop-filter: blur(12px);
+    border-top: 1px solid rgba(255,255,255,0.1);
+    display: flex; z-index: 40;
+  }
+  .nav-btn {
+    flex: 1; background: none; border: none; color: var(--text-dim);
+    display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px;
+    font-size: 11px; font-weight: 600; cursor: pointer; min-height: 48px;
+    transition: color 0.15s;
+  }
+  .nav-btn svg { width: 22px; height: 22px; }
+  .nav-btn.active { color: var(--mint); }
+  .nav-btn.active svg { filter: drop-shadow(0 0 6px rgba(46,230,214,0.45)); }
+
+  @media (min-width: 700px) {
+    #app { flex-direction: row; }
+    .nav-bar {
+      position: static; width: var(--rail-w); height: 100%;
+      flex-direction: column; justify-content: flex-start; padding-top: 20px; gap: 10px;
+      border-top: none; border-right: 1px solid rgba(255,255,255,0.1);
+    }
+    .nav-btn { flex: 0 0 64px; width: 100%; }
+    .main-content { padding: 24px 28px 36px; }
+  }
+
+  /* Typography & Cards */
+  h1, h2, h3, h4, p { margin: 0; }
+  .hero-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .brand-row { display: flex; align-items: center; gap: 12px; }
+  .brand-icon {
+    width: 44px; height: 44px; border-radius: 14px;
+    background: linear-gradient(135deg, var(--teal), var(--mint));
+    display: flex; align-items: center; justify-content: center;
+    color: var(--bg); font-weight: 900; font-size: 20px;
+    box-shadow: 0 6px 20px rgba(46,230,214,0.25);
+  }
+  .title-lg { font-size: 22px; font-weight: 800; letter-spacing: -0.3px; }
+  .title-md { font-size: 16px; font-weight: 700; }
+  .title-sm { font-size: 14px; font-weight: 700; }
+  .subtitle { font-size: 12px; color: var(--text-dim); margin-top: 2px; }
+  .card {
+    background: var(--surface); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: var(--radius-lg); padding: 16px; display: flex; flex-direction: column; gap: 12px;
+  }
+  .card-el {
+    background: var(--surface-el); border: 1px solid rgba(255,255,255,0.09);
+    border-radius: var(--radius-md); padding: 12px;
+  }
+  .row { display: flex; align-items: center; gap: 8px; }
+  .row-between { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .wrap { flex-wrap: wrap; }
+  .col { display: flex; flex-direction: column; gap: 6px; }
+  .grow { flex: 1; min-width: 0; }
+
+  /* Pills & Badges */
+  .pill {
+    display: inline-flex; align-items: center; gap: 5px;
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: var(--surface-el); color: var(--text-mid); border: 1px solid rgba(255,255,255,0.12);
+    white-space: nowrap;
+  }
+  .pill-mint { background: rgba(46,230,214,0.14); color: var(--mint); border-color: rgba(46,230,214,0.45); }
+  .pill-green { background: rgba(16,185,129,0.16); color: #6ee7b7; border-color: rgba(16,185,129,0.5); }
+  .pill-amber { background: rgba(245,158,11,0.16); color: #fde68a; border-color: rgba(245,158,11,0.5); }
+  .pill-red { background: rgba(239,68,68,0.18); color: #fca5a5; border-color: rgba(239,68,68,0.55); }
+  .pill-yellow { background: rgba(250,204,21,0.16); color: #fef08a; border-color: rgba(250,204,21,0.5); }
+  .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--mint); flex-shrink: 0; }
+
+  /* Buttons */
+  .btn {
+    min-height: 44px; padding: 10px 16px; border-radius: 12px; font-size: 13px; font-weight: 700;
+    border: 1px solid transparent; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    transition: transform 0.1s, opacity 0.15s, background 0.15s;
+  }
+  .btn:active { transform: scale(0.97); }
+  .btn-primary { background: var(--mint); color: var(--bg); }
+  .btn-teal { background: var(--teal); color: #fff; border-color: rgba(46,230,214,0.35); }
+  .btn-green { background: var(--green); color: var(--bg); }
+  .btn-outline { background: transparent; color: var(--text-mid); border-color: rgba(255,255,255,0.2); }
+  .btn-danger-outline { background: transparent; color: #fca5a5; border-color: rgba(239,68,68,0.45); }
+  .btn-sm { min-height: 36px; padding: 6px 12px; font-size: 12px; border-radius: 10px; }
+  .icon-btn {
+    width: 44px; height: 44px; border-radius: 50%; border: 1px solid rgba(255,255,255,0.14);
+    background: rgba(16,32,41,0.9); color: #fff; display: inline-flex; align-items: center; justify-content: center;
+    cursor: pointer; flex-shrink: 0;
+  }
+  .icon-btn svg { width: 20px; height: 20px; }
+
+  /* Progress Bars */
+  .progress-track { width: 100%; height: 6px; border-radius: 999px; background: rgba(255,255,255,0.14); overflow: hidden; }
+  .progress-fill { height: 100%; background: var(--mint); border-radius: 999px; transition: width 0.15s ease; }
+
+  /* Clinic Stats Grid */
+  .stats-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  @media (min-width: 560px) { .stats-grid { grid-template-columns: repeat(4, 1fr); } }
+  .stat-box { background: var(--surface-el); border: 1px solid rgba(255,255,255,0.08); border-radius: 14px; padding: 11px; }
+  .stat-val { font-size: 20px; font-weight: 800; color: var(--mint); }
+  .stat-lbl { font-size: 11px; color: var(--text-dim); margin-top: 2px; }
+
+  /* Level & Case Cards */
+  .seg-row { display: flex; gap: 6px; }
+  .seg-btn {
+    flex: 1; min-height: 44px; padding: 8px 6px; border-radius: 12px; font-size: 12px; font-weight: 700;
+    background: var(--surface-el); color: #fff; border: 1px solid rgba(255,255,255,0.14); cursor: pointer;
+    text-align: center;
+  }
+  .seg-btn.active { background: var(--mint); color: var(--bg); border-color: var(--mint); }
+  .seg-btn.locked { opacity: 0.55; }
+  .case-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 620px) { .case-grid { grid-template-columns: repeat(2, 1fr); } }
+  .case-card {
+    background: var(--surface); border: 1px solid rgba(255,255,255,0.1);
+    border-radius: 18px; padding: 14px; display: flex; flex-direction: column; gap: 10px;
+  }
+  .case-card.emergency { border-color: rgba(239,68,68,0.65); background: linear-gradient(160deg, #27151b, var(--surface)); }
+  .case-card.done { border-color: rgba(16,185,129,0.5); }
+  .avatar {
+    width: 44px; height: 44px; border-radius: 14px; display: flex; align-items: center; justify-content: center;
+    font-weight: 800; font-size: 16px; color: var(--bg); flex-shrink: 0;
+  }
+
+  /* Settings Controls */
+  .preset-card {
+    background: var(--surface-el); border: 1px solid rgba(255,255,255,0.12);
+    border-radius: 14px; padding: 12px 14px; cursor: pointer; display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .preset-card.active { background: #103c47; border-color: var(--mint); }
+  .switch-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 6px 0; cursor: pointer; min-height: 46px;
+  }
+  .switch {
+    position: relative; width: 46px; height: 26px; background: var(--surface-el);
+    border: 1px solid rgba(255,255,255,0.2); border-radius: 999px; flex-shrink: 0; transition: background 0.18s;
+  }
+  .switch::after {
+    content: ""; position: absolute; top: 3px; left: 3px; width: 18px; height: 18px;
+    border-radius: 50%; background: var(--text-dim); transition: transform 0.18s, background 0.18s;
+  }
+  .switch.on { background: var(--mint); border-color: var(--mint); }
+  .switch.on::after { transform: translateX(20px); background: var(--bg); }
+  input[type="range"] { width: 100%; accent-color: var(--mint); cursor: pointer; height: 26px; }
+  .divider { height: 1px; background: rgba(255,255,255,0.08); margin: 2px 0; }
+
+  /* Simulator Fullscreen Viewport */
+  #sim-screen {
+    position: fixed; inset: 0; z-index: 60; background: var(--bg);
+    overflow: hidden; user-select: none; -webkit-user-select: none;
+  }
+  #gl-canvas { width: 100%; height: 100%; display: block; touch-action: none; }
+  #sim-warning-frame {
+    position: absolute; inset: 0; pointer-events: none;
+    border: 3px solid transparent; transition: border-color 0.15s;
+  }
+  .hud-glass {
+    background: rgba(16, 32, 41, 0.90); backdrop-filter: blur(8px);
+    border: 1px solid rgba(255,255,255,0.14); border-radius: 16px;
+  }
+  .no-anim .hud-anim { transition: none !important; animation: none !important; }
+  .hud-anim { transition: opacity 0.18s ease, transform 0.18s ease; }
+
+  .sim-corner-bar {
+    position: absolute; top: 10px; left: 10px; z-index: 70;
+    display: flex; align-items: center; gap: 6px;
+  }
+  .sim-top-stack {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 65;
+    padding: 10px 12px 0; display: flex; flex-direction: column; gap: 7px; pointer-events: none;
+  }
+  .sim-top-stack > * { pointer-events: auto; }
+  .hscroll {
+    display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px;
+    scrollbar-width: none; -webkit-overflow-scrolling: touch;
+  }
+  .hscroll::-webkit-scrollbar { display: none; }
+  .chip-btn {
+    padding: 6px 11px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    background: rgba(16,32,41,0.88); color: #d9eef5; border: 1px solid rgba(255,255,255,0.16);
+    white-space: nowrap; cursor: pointer; flex-shrink: 0; min-height: 32px;
+  }
+  .chip-btn.active { background: #134e5e; color: var(--mint); border-color: var(--mint); }
+  .chip-btn.zone-active { background: var(--mint); color: var(--bg); border-color: var(--mint); }
+
+  /* Step Coach */
+  .step-card { padding: 10px 12px; display: flex; flex-direction: column; gap: 6px; }
+  .step-bars { display: flex; align-items: center; gap: 4px; }
+  .step-seg { flex: 1; height: 4px; border-radius: 999px; background: rgba(255,255,255,0.16); }
+  .step-seg.done { background: var(--green); }
+  .step-seg.curr { background: var(--mint); }
+  .coach-box {
+    background: var(--mint-bg); border: 1px solid rgba(46,230,214,0.35);
+    border-radius: 10px; padding: 6px 10px; font-size: 12px; display: flex; flex-direction: column; gap: 2px;
+  }
+
+  /* Side Docks */
+  .sim-left-dock {
+    position: absolute; left: 10px; top: 50%; transform: translateY(-50%); z-index: 66;
+    display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 4px;
+    border-radius: 24px;
+  }
+  .sim-right-dock {
+    position: absolute; right: 10px; top: 50%; transform: translateY(-50%); z-index: 66;
+    display: flex; flex-direction: column; align-items: flex-end; gap: 7px;
+  }
+  .dock-btn {
+    min-width: 68px; padding: 8px 9px; border-radius: 14px; font-size: 10px; font-weight: 700;
+    background: rgba(16,32,41,0.92); color: #fff; border: 1px solid rgba(255,255,255,0.18);
+    display: flex; flex-direction: column; align-items: center; gap: 3px; cursor: pointer;
+  }
+  .dock-btn svg { width: 19px; height: 19px; }
+  .dock-btn.active-mint { background: var(--mint); color: var(--bg); border-color: var(--mint); }
+  .dock-btn.active-yellow { background: var(--yellow); color: var(--bg); border-color: var(--yellow); }
+  .dock-btn.highlight-green { background: #0e4a3e; border-color: var(--green); color: #fff; }
+  .retract-tab {
+    position: absolute; top: 50%; transform: translateY(-50%); z-index: 66;
+    padding: 12px 7px; background: rgba(16,32,41,0.9); border: 1px solid rgba(46,230,214,0.45);
+    color: var(--mint); cursor: pointer; display: flex; align-items: center; gap: 3px;
+  }
+  .retract-tab.left { left: 0; border-radius: 0 14px 14px 0; border-left: none; }
+  .retract-tab.right { right: 0; border-radius: 14px 0 0 14px; border-right: none; }
+
+  /* Bottom Stack */
+  .sim-bottom-stack {
+    position: absolute; bottom: 0; left: 0; right: 0; z-index: 65;
+    padding: 0 10px 10px; display: flex; flex-direction: column; align-items: center; gap: 6px;
+    pointer-events: none;
+  }
+  .sim-bottom-stack > * { pointer-events: auto; }
+  .feedback-pill {
+    padding: 7px 14px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    border: 1px solid rgba(255,255,255,0.18); background: rgba(16,32,41,0.92);
+    color: #fff; display: flex; align-items: center; gap: 8px; cursor: pointer; max-width: 96%;
+  }
+  .feedback-pill.GOOD { background: rgba(6,78,59,0.94); border-color: var(--green); }
+  .feedback-pill.WARNING { background: rgba(120,53,15,0.94); border-color: var(--amber); }
+  .feedback-pill.DANGER { background: rgba(127,29,29,0.95); border-color: var(--red); }
+  .tilt-strip {
+    width: 100%; max-width: 680px; padding: 3px 12px; border-radius: 14px;
+    display: flex; align-items: center; gap: 10px;
+  }
+  .tool-tray-wrap {
+    width: 100%; max-width: 820px; display: flex; align-items: center; gap: 6px;
+  }
+  .tool-chip {
+    padding: 8px 13px; border-radius: 14px; background: rgba(16,32,41,0.92);
+    border: 1.5px solid rgba(255,255,255,0.16); color: #fff; cursor: pointer;
+    display: flex; align-items: center; gap: 7px; flex-shrink: 0; min-height: 46px;
+  }
+  .tool-chip.recommended { background: #133b44; border-color: rgba(46,230,214,0.7); }
+  .tool-chip.selected { background: var(--mint); color: var(--bg); border-color: var(--mint); }
+  .tool-chip-name { font-size: 12px; font-weight: 800; white-space: nowrap; }
+  .tool-chip-sub { font-size: 10px; color: var(--mint); }
+
+  /* Modals */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 90; background: rgba(4,11,14,0.82);
+    backdrop-filter: blur(6px); display: flex; align-items: center; justify-content: center;
+    padding: 16px;
+  }
+  .modal-card {
+    background: var(--surface); border: 1px solid rgba(46,230,214,0.45);
+    border-radius: 24px; padding: 18px; width: 100%; max-width: 560px; max-height: 90vh;
+    overflow-y: auto; display: flex; flex-direction: column; gap: 12px;
+  }
+  .modal-card.settings-modal { max-width: 680px; }
+  .text-input {
+    width: 100%; min-height: 42px; border-radius: 12px; padding: 8px 12px;
+    background: var(--surface-el); border: 1px solid rgba(255,255,255,0.22);
+    color: #fff; font-size: 13px; outline: none;
+  }
+  .text-input:focus { border-color: var(--mint); }
+  .info-block {
+    background: #0c232c; border-radius: 10px; padding: 10px;
+    border: 1px solid rgba(46,230,214,0.35); display: flex; flex-direction: column; gap: 3px;
+  }
+  .info-block.green { border-color: rgba(16,185,129,0.5); }
+  .info-block.amber { border-color: rgba(245,158,11,0.5); }
+  .info-block.cyan { border-color: rgba(56,189,248,0.5); }
+  .mini-retract {
+    display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px;
+    border-radius: 999px; font-size: 11px; font-weight: 700; cursor: pointer;
+    background: rgba(16,32,41,0.88); color: var(--text-mid); border: 1px solid rgba(255,255,255,0.16);
+  }
+  .notice-banner {
+    background: rgba(120,53,15,0.32); border: 1px solid rgba(245,158,11,0.55);
+    border-radius: 12px; padding: 9px 11px; font-size: 12px; color: #fde68a;
+  }
+</style>
+</head>
+<body>
+<div id="app">
+  <!-- Main Content Tabs -->
+  <main class="main-content" id="main-content">
+    <section id="tab-clinic" class="page-wrap"></section>
+    <section id="tab-history" class="page-wrap hidden"></section>
+    <section id="tab-atlas" class="page-wrap hidden"></section>
+    <section id="tab-settings" class="page-wrap hidden"></section>
+  </main>
+
+  <!-- Bottom / Rail Navigation (4 tabs including dedicated Gear Settings) -->
+  <nav class="nav-bar" aria-label="Navegación principal">
+    <button class="nav-btn active" data-tab="clinic" aria-label="Clínica">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M10.5 2h3a2 2 0 0 1 2 2v2H19a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3H5a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3h3.5V4a2 2 0 0 1 2-2zm3 4V4h-3v2h3zM11 10v3H8v2h3v3h2v-3h3v-2h-3v-3h-2z"/></svg>
+      <span>Clínica</span>
+    </button>
+    <button class="nav-btn" data-tab="history" aria-label="Historial Clínico">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6a7 7 0 1 1 2.05 4.95l-1.42 1.42A9 9 0 1 0 13 3zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z"/></svg>
+      <span>Historial</span>
+    </button>
+    <button class="nav-btn" data-tab="atlas" aria-label="Atlas Dental">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h13a1 1 0 0 0 1-1V3a1 1 0 0 0-1-1zM6 4h2v16H6V4zm12 16H10V4h8v16zm-6-12h4v2h-4V8zm0 4h4v2h-4v-2z"/></svg>
+      <span>Atlas</span>
+    </button>
+    <button class="nav-btn" data-tab="settings" aria-label="Ajustes">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94a7.43 7.43 0 0 0 .05-.94 7.43 7.43 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.1 7.1 0 0 0-1.63-.94l-.36-2.54a.49.49 0 0 0-.49-.42h-3.84a.49.49 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.7 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.43 7.43 0 0 0-.05.94 7.43 7.43 0 0 0 .05.94L2.82 14.52a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.4 1.05.71 1.63.94l.36 2.54c.05.24.25.42.49.42h3.84c.24 0 .44-.18.49-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96c.22.09.48 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/></svg>
+      <span>Ajustes</span>
+    </button>
+  </nav>
+</div>
+
+<!-- Fullscreen 3D Simulator Viewport -->
+<div id="sim-screen" class="hidden">
+  <canvas id="gl-canvas"></canvas>
+  <div id="sim-warning-frame"></div>
+
+  <!-- Compact Corner Bar (always visible when Clean Mode or Header collapsed) -->
+  <div id="sim-corner-bar" class="sim-corner-bar hidden">
+    <button class="icon-btn" id="btn-sim-back-mini" title="Volver a clínica" aria-label="Volver">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+    </button>
+    <button class="hud-glass" id="btn-expand-all" style="padding:7px 12px;border-radius:999px;border-color:rgba(46,230,214,0.65);color:#fff;display:flex;align-items:center;gap:7px;cursor:pointer;">
+      <span class="dot" id="mini-dot"></span>
+      <span style="text-align:left;line-height:1.15;">
+        <span id="mini-step-text" style="display:block;font-size:12px;font-weight:800;color:var(--mint);">Paso 1/5</span>
+        <span id="mini-sub-text" style="display:block;font-size:10px;color:var(--text-mid);">Mostrar paneles</span>
+      </span>
+    </button>
+    <button class="icon-btn" id="btn-sim-settings-mini" title="Ajustes" aria-label="Ajustes" style="color:var(--mint);">
+      <svg viewBox="0 0 24 24" fill="currentColor"><path d="M19.14 12.94a7.43 7.43 0 0 0 .05-.94 7.43 7.43 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.1 7.1 0 0 0-1.63-.94l-.36-2.54a.49.49 0 0 0-.49-.42h-3.84a.49.49 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.7 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.43 7.43 0 0 0-.05.94 7.43 7.43 0 0 0 .05.94L2.82 14.52a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.4 1.05.71 1.63.94l.36 2.54c.05.24.25.42.49.42h3.84c.24 0 .44-.18.49-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96c.22.09.48 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/></svg>
+    </button>
+  </div>
+
+  <!-- Top Retractable HUD Stack -->
+  <div class="sim-top-stack" id="sim-top-stack">
+    <!-- 1. Header Bar -->
+    <div id="hud-header" class="row-between hud-anim">
+      <div class="row grow">
+        <button class="icon-btn" id="btn-sim-back" title="Volver a clínica" aria-label="Volver">
+          <svg viewBox="0 0 24 24" fill="currentColor"><path d="M20 11H7.83l5.59-5.59L12 4l-8 8 8 8 1.41-1.41L7.83 13H20v-2z"/></svg>
+        </button>
+        <div class="col" style="gap:1px;min-width:0;">
+          <div id="sim-patient-name" style="font-size:15px;font-weight:800;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Paciente</div>
+          <div id="sim-tooth-timer" style="font-size:11px;color:var(--text-dim);">Molar 46 · 00:00</div>
+        </div>
+      </div>
+      <div class="row" style="gap:5px;flex-shrink:0;">
+        <button class="mini-retract" id="btn-clean-mode" style="background:#103542;border-color:rgba(46,230,214,0.5);color:var(--mint);min-height:36px;">
+          Limpiar
+        </button>
+        <button class="icon-btn" id="btn-sim-settings" title="Ajustes" aria-label="Ajustes" style="width:38px;height:38px;color:var(--mint);">
+          <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;"><path d="M19.14 12.94a7.43 7.43 0 0 0 .05-.94 7.43 7.43 0 0 0-.05-.94l2.03-1.58a.5.5 0 0 0 .12-.64l-1.92-3.32a.5.5 0 0 0-.6-.22l-2.39.96a7.1 7.1 0 0 0-1.63-.94l-.36-2.54a.49.49 0 0 0-.49-.42h-3.84a.49.49 0 0 0-.49.42l-.36 2.54c-.58.23-1.12.54-1.63.94l-2.39-.96a.5.5 0 0 0-.6.22L2.7 8.84a.5.5 0 0 0 .12.64l2.03 1.58a7.43 7.43 0 0 0-.05.94 7.43 7.43 0 0 0 .05.94L2.82 14.52a.5.5 0 0 0-.12.64l1.92 3.32a.5.5 0 0 0 .6.22l2.39-.96c.5.4 1.05.71 1.63.94l.36 2.54c.05.24.25.42.49.42h3.84c.24 0 .44-.18.49-.42l.36-2.54c.58-.23 1.12-.54 1.63-.94l2.39.96c.22.09.48 0 .6-.22l1.92-3.32a.5.5 0 0 0-.12-.64l-2.03-1.58zM12 15.5A3.5 3.5 0 1 1 15.5 12 3.5 3.5 0 0 1 12 15.5z"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-sim-restart" title="Reiniciar caso" aria-label="Reiniciar" style="width:38px;height:38px;">
+          <svg viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;"><path d="M17.65 6.35A7.96 7.96 0 0 0 12 4a8 8 0 1 0 7.73 10h-2.08A6 6 0 1 1 12 6c1.66 0 3.14.69 4.22 1.78L13 11h7V4l-2.35 2.35z"/></svg>
+        </button>
+        <button class="icon-btn" id="btn-sim-sound" title="Sonido" aria-label="Sonido" style="width:38px;height:38px;color:var(--mint);">
+          <svg id="sim-sound-icon" viewBox="0 0 24 24" fill="currentColor" style="width:18px;height:18px;"><path d="M3 9v6h4l5 5V4L7 9H3zm13.5 3a4.5 4.5 0 0 0-2.5-4.03v8.05A4.49 4.49 0 0 0 16.5 12z"/></svg>
+        </button>
+        <button class="mini-retract" id="btn-collapse-header" style="min-height:36px;border-color:var(--cyan);">
+          <span class="dot" id="hdr-dot"></span>
+          <span id="hdr-integrity">100%</span>
+          <span>▲</span>
+        </button>
+      </div>
+    </div>
+
+    <div id="sim-mini-spacer" class="hidden" style="height:44px;pointer-events:none;"></div>
+
+    <!-- 2. Step Guide Card -->
+    <div id="hud-step-collapsed" class="hidden">
+      <button class="mini-retract" id="btn-expand-step" style="border-color:rgba(46,230,214,0.5);color:var(--mint);">
+        <span id="step-collapsed-label">Paso 1/5</span> <span>▼</span>
+      </button>
+    </div>
+    <div id="hud-step-card" class="hud-glass step-card hud-anim">
+      <div class="step-bars" id="step-bars"></div>
+      <div class="row-between">
+        <div id="step-title" style="font-size:14px;font-weight:800;color:var(--mint);" class="grow">1. Paso</div>
+        <div class="row" style="gap:5px;">
+          <button class="mini-retract" id="btn-rationale" style="color:#7dd3fc;">¿Por qué?</button>
+          <button class="mini-retract" id="btn-collapse-step" style="color:var(--mint);border-color:rgba(46,230,214,0.45);">‹ Retraer</button>
+        </div>
+      </div>
+      <div id="step-instruction" style="font-size:12px;color:#e2eff4;line-height:1.35;"></div>
+      <div class="coach-box">
+        <div id="step-tool-line" style="font-weight:700;color:var(--mint);"></div>
+        <div id="step-gesture-line" style="color:var(--mint-soft);font-size:11px;"></div>
+      </div>
+      <div id="step-rationale-box" class="hidden" style="background:#0c2d38;border-radius:10px;padding:8px 10px;font-size:12px;color:#d5eff7;"></div>
+      <div class="row" style="gap:8px;">
+        <div class="progress-track grow"><div id="step-progress-bar" class="progress-fill" style="width:0%"></div></div>
+        <span id="step-progress-pct" style="font-size:11px;font-weight:700;min-width:30px;text-align:right;">0%</span>
+      </div>
+    </div>
+
+    <!-- 3. Telemetry & Camera Bars Toggle Row -->
+    <div id="hud-mid-row" class="row-between">
+      <button id="hud-telemetry-btn" class="mini-retract" style="border-color:rgba(56,189,248,0.6);">
+        <span class="dot" id="tel-dot"></span>
+        <span id="tel-text">Listo · 15° · F:0%</span>
+      </button>
+      <button id="btn-toggle-cam-bars" class="mini-retract">
+        <span id="cam-bars-label">Ocultar vistas</span> <span id="cam-bars-arrow">▲</span>
+      </button>
+    </div>
+
+    <!-- 4. 5 Camera Views + Mouth Zones -->
+    <div id="hud-camera-bars" class="col" style="gap:5px;">
+      <div class="hscroll" id="camera-presets-row"></div>
+      <div class="hscroll" id="mouth-zones-row"></div>
+    </div>
+  </div>
+
+  <!-- 5. Left Zoom Dock -->
+  <button id="zoom-expand-tab" class="retract-tab left hidden" aria-label="Desplegar zoom">🔍 ›</button>
+  <div id="hud-zoom-dock" class="hud-glass sim-left-dock">
+    <button class="icon-btn" id="btn-zoom-in" title="Acercar" aria-label="Acercar" style="width:40px;height:40px;border:none;background:none;color:var(--mint);font-size:20px;font-weight:800;">+</button>
+    <button class="icon-btn" id="btn-focus-tooth" title="Enfocar diente" aria-label="Enfocar" style="width:40px;height:40px;border:none;background:none;color:#d9eef5;font-size:16px;">◎</button>
+    <button class="icon-btn" id="btn-zoom-out" title="Alejar" aria-label="Alejar" style="width:40px;height:40px;border:none;background:none;color:#fff;font-size:22px;font-weight:800;">−</button>
+    <button class="icon-btn" id="btn-collapse-zoom" title="Retraer zoom" aria-label="Retraer" style="width:36px;height:30px;border:none;background:none;color:var(--text-dim);font-size:15px;">‹</button>
+  </div>
+
+  <!-- 6. Right Action Dock -->
+  <button id="right-expand-tab" class="retract-tab right hidden" aria-label="Desplegar acciones">‹ IA</button>
+  <div id="hud-right-dock" class="sim-right-dock">
+    <button class="mini-retract" id="btn-collapse-right">Ocultar ›</button>
+    <button class="dock-btn" id="btn-open-ai" style="background:#103542;border-color:rgba(46,230,214,0.7);">
+      <span style="font-size:17px;">🧠</span><span>Instructor</span>
+    </button>
+    <button class="dock-btn" id="btn-open-repair">
+      <span style="font-size:17px;">🛠️</span><span id="repair-btn-lbl">Arreglar</span>
+    </button>
+    <button class="dock-btn" id="btn-toggle-mouth">
+      <span style="font-size:17px;">👄</span><span id="mouth-btn-lbl">Solo Dientes</span>
+    </button>
+    <button class="dock-btn" id="btn-toggle-nerves">
+      <span style="font-size:17px;">🧬</span><span id="nerves-btn-lbl">Nervios</span>
+    </button>
+    <button class="dock-btn" id="btn-toggle-cam-mode">
+      <span style="font-size:17px;">🔄</span><span id="cam-mode-lbl">Rotar 3D</span>
+    </button>
+  </div>
+
+  <!-- Bottom Retractable Controls -->
+  <div class="sim-bottom-stack">
+    <div id="ai-repair-banner" class="feedback-pill GOOD hidden" style="cursor:pointer;">✓ <span id="ai-repair-banner-txt"></span></div>
+    <div id="nerves-banner" class="pill pill-yellow hidden">Vista interna: Dentina · Pulpa · Nervio Alveolar</div>
+
+    <!-- 7. Feedback Banner -->
+    <button id="feedback-expand-btn" class="mini-retract hidden">Indicaciones ▲</button>
+    <div id="hud-feedback-pill" class="feedback-pill" title="Toca para retraer">
+      <span id="feedback-text">Selecciona una herramienta y desliza sobre el modelo 3D</span>
+      <span style="opacity:0.6;">▼</span>
+    </div>
+
+    <!-- 8. Tilt Slider -->
+    <button id="tilt-expand-btn" class="mini-retract hidden">Inclinación <span id="tilt-expand-deg">15°</span> ▲</button>
+    <div id="hud-tilt-strip" class="hud-glass tilt-strip">
+      <span style="font-size:11px;color:var(--text-dim);white-space:nowrap;">Inclinación</span>
+      <input type="range" id="tilt-slider" min="-25" max="35" value="0" aria-label="Inclinación de herramienta">
+      <span id="tilt-deg-lbl" style="font-size:12px;font-weight:800;color:var(--cyan);min-width:34px;text-align:right;">15°</span>
+      <button id="btn-collapse-tilt" style="background:none;border:none;color:var(--text-dim);cursor:pointer;font-size:14px;padding:4px;" title="Retraer">▼</button>
+    </div>
+
+    <!-- 9. Tool Tray -->
+    <button id="tray-expand-btn" class="mini-retract hidden" style="border-color:rgba(46,230,214,0.55);color:#fff;padding:7px 14px;">
+      <span id="tray-expand-lbl">Instrumentos</span> ▲
+    </button>
+    <div id="hud-tool-tray" class="tool-tray-wrap">
+      <div class="hscroll grow" id="tool-tray-row"></div>
+      <button class="icon-btn" id="btn-collapse-tray" title="Retraer instrumentos" style="width:36px;height:36px;font-size:13px;color:var(--text-dim);">▼</button>
+    </div>
+  </div>
+</div>
+
+<!-- Modals Container -->
+<div id="modal-root" class="hidden"></div>
+<script>
+(() => {
+  'use strict';
+
+  /* ======================== DATA & CATALOG ======================== */
+  const STORAGE_KEY = 'odontosim3d_web_v1';
+
+  const QUALITY_PRESETS = {
+    LOW:    { id: 'LOW', label: 'Gama Baja', subtitle: 'Máxima fluidez en equipos básicos (55% res · 30 FPS)', renderScale: 0.55, targetFps: 30, shaderQuality: 0, particleQuality: 1, uiAnimationsEnabled: false, touchAssistEasy: true },
+    MEDIUM: { id: 'MEDIUM', label: 'Gama Media', subtitle: 'Equilibrio fluido y detalle clínico (78% res · 45 FPS)', renderScale: 0.78, targetFps: 45, shaderQuality: 1, particleQuality: 1, uiAnimationsEnabled: true },
+    HIGH:   { id: 'HIGH', label: 'Gama Alta', subtitle: 'Máxima nitidez y realismo (100% res · 60 FPS)', renderScale: 1.0, targetFps: 60, shaderQuality: 2, particleQuality: 2, mouthDetailLevel: 2, showFullMouth: true, uiAnimationsEnabled: true },
+    CUSTOM: { id: 'CUSTOM', label: 'Personalizado', subtitle: 'Ajuste manual por característica' }
+  };
+
+  const DEFAULT_PREFS = {
+    guidedMode: true, hapticsEnabled: true, soundEnabled: true, showFullMouth: false,
+    selectedKnowledgeLevel: 1, learnedAiFixes: [],
+    qualityPreset: 'MEDIUM', renderScale: 0.78, targetFps: 60, shaderQuality: 1,
+    particleQuality: 2, mouthDetailLevel: 1, show3dGuideBeacon: true, uiAnimationsEnabled: true,
+    cameraSensitivity: 1.15, touchAssistEasy: true, toolSpeedMultiplier: 1.15, autoFocusToothOnStep: false,
+    autoRetractHudOnTouch: false, startInCleanMode: false,
+    hudShowHeaderBar: true, hudShowStepGuide: true, hudShowTelemetry: true, hudShowCameraBars: true,
+    hudShowZoomControls: true, hudShowRightDock: true, hudShowFeedbackBanner: true, hudShowTiltSlider: true, hudShowToolTray: true
+  };
+
+  const AI_FIX_RULES = {
+    AUTO_CALIBRATE_ANGLE: { id: 'AUTO_CALIBRATE_ANGLE', title: 'Estabilizador Angular IA', desc: 'Corrige automáticamente desviaciones bruscas de inclinación.' },
+    PRESSURE_DAMPENING:   { id: 'PRESSURE_DAMPENING', title: 'Amortiguador de Presión', desc: 'Suaviza picos de fuerza táctil para proteger encía y pulpa.' },
+    AUTO_SYNC_STEP_TOOL:  { id: 'AUTO_SYNC_STEP_TOOL', title: 'Sincronía Paso-Herramienta', desc: 'Selecciona automáticamente la herramienta indicada al avanzar.' },
+    SAFE_FRAMING_LOCK:    { id: 'SAFE_FRAMING_LOCK', title: 'Encuadre Seguro 3D', desc: 'Mantiene la cámara enfocada dentro del arco dental.' },
+    NERVE_ANATOMY_GUARD:  { id: 'NERVE_ANATOMY_GUARD', title: 'Guardia Neurovascular', desc: 'Mantiene visible el nervio alveolar en casos profundos.' }
+  };
+
+  const RANKS = [
+    { tier: 1, title: 'Estudiante', badge: 'Nivel 1 · Estudiante', minXp: 0, maxLevel: 1 },
+    { tier: 2, title: 'Practicante', badge: 'Nivel 2 · Practicante', minXp: 150, maxLevel: 1 },
+    { tier: 3, title: 'Residente', badge: 'Nivel 3 · Residente', minXp: 360, maxLevel: 2 },
+    { tier: 4, title: 'Médico Adjunto', badge: 'Nivel 4 · Adjunto', minXp: 700, maxLevel: 2 },
+    { tier: 5, title: 'Especialista', badge: 'Nivel 5 · Especialista', minXp: 1100, maxLevel: 3 }
+  ];
+
+  const LEVELS = {
+    1: { level: 1, title: 'Principiante', badge: 'Nivel 1 · Básico', note: 'Casos iniciales con guía paso a paso.' },
+    2: { level: 2, title: 'Intermedio', badge: 'Nivel 2 · Intermedio', note: 'Mayor precisión angular y lesiones periapicales.' },
+    3: { level: 3, title: 'Avanzado', badge: 'Nivel 3 · Avanzado', note: 'Caries cerca de pulpa, abscesos agudos y urgencias.' }
+  };
+
+  const PROCEDURES = {
+    cleaning:  { id: 'cleaning',  title: 'Limpieza Ultrasónica', badge: 'Periodoncia', fee: 120, color: '#2ee6d6' },
+    filling:   { id: 'filling',   title: 'Empaste Dental',       badge: 'Operatoria',  fee: 180, color: '#38bdf8' },
+    extraction:{ id: 'extraction',title: 'Exodoncia Simple',     badge: 'Cirugía Oral',fee: 240, color: '#f59e0b' },
+    infection: { id: 'infection', title: 'Drenaje de Infección', badge: 'Infecciones', fee: 260, color: '#ef4444' }
+  };
+
+  const TOOLS = {
+    explorer:         { id:'explorer', name:'Sonda Exploradora', short:'Sonda', icon:'🔎', angle:'10°–25°', optMin:8, optMax:28, hint:'Desliza sobre el cuello de los dientes para mapear el sarro' },
+    ultrasonic:       { id:'ultrasonic', name:'Cavitador Ultrasónico', short:'Ultrasonido', icon:'⚡', angle:'10°–20°', optMin:5, optMax:26, hint:'Barrido horizontal suave sobre las placas amarillas de sarro' },
+    curette:          { id:'curette', name:'Cureta Periodontal', short:'Cureta', icon:'🪝', angle:'60°–75°', optMin:45, optMax:82, hint:'Raspado controlado subgingival o desbridamiento alveolar' },
+    syringe_air_water:{ id:'syringe_air_water', name:'Jeringa Triple', short:'Agua/Aire', icon:'💧', angle:'45°', optMin:20, optMax:75, hint:'Mantén o desliza sobre la zona para irrigar y enjuagar' },
+    polishing_cup:    { id:'polishing_cup', name:'Copa de Pulido', short:'Pulidor', icon:'✨', angle:'Plana', optMin:0, optMax:90, hint:'Movimientos circulares suaves sobre la corona' },
+    drill:            { id:'drill', name:'Turbina Alta Velocidad', short:'Turbina', icon:'⚙️', angle:'80°–90°', optMin:60, optMax:95, hint:'Toques ligeros dentro de la mancha oscura de caries' },
+    etch_gel:         { id:'etch_gel', name:'Ácido Grabador 37%', short:'Ácido 37%', icon:'🧪', angle:'Puntual', optMin:0, optMax:95, hint:'Aplica el gel azul en el interior de la cavidad' },
+    bonding:          { id:'bonding', name:'Adhesivo Universal', short:'Adhesivo', icon:'🖌️', angle:'Frotado', optMin:0, optMax:95, hint:'Frota suavemente paredes y piso de la cavidad' },
+    composite:        { id:'composite', name:'Resina Compuesta', short:'Composite', icon:'🧱', angle:'Incremental', optMin:0, optMax:95, hint:'Compacta dentro de la cavidad para modelar surcos' },
+    curing_light:     { id:'curing_light', name:'Lámpara LED 450nm', short:'Fotocurado', icon:'🔦', angle:'90°', optMin:68, optMax:95, hint:'Mantén el haz azul perpendicular sobre la resina' },
+    anesthesia:       { id:'anesthesia', name:'Jeringa Carpule', short:'Anestesia', icon:'💉', angle:'25°–40°', optMin:15, optMax:52, hint:'Infiltra en la encía sana perilesional' },
+    syndesmotome:     { id:'syndesmotome', name:'Sindesmótomo', short:'Sindesm.', icon:'🔪', angle:'15°–30°', optMin:10, optMax:40, hint:'Contornea suavemente el cuello gingival' },
+    elevator:         { id:'elevator', name:'Elevador Recto', short:'Elevador', icon:'🪛', angle:'30°–45°', optMin:20, optMax:55, hint:'Movimientos de cuña y vaivén en la base del diente' },
+    forceps:          { id:'forceps', name:'Fórceps Dental', short:'Fórceps', icon:'钳', angle:'Axial', optMin:0, optMax:95, hint:'Balancea de lado a lado y tracciona hacia arriba' },
+    gauze:            { id:'gauze', name:'Gasa Hemostática', short:'Gasa', icon:'🩹', angle:'Vertical', optMin:0, optMax:95, hint:'Mantén compresión constante sobre el alvéolo vacío' },
+    scalpel:          { id:'scalpel', name:'Bisturí N.º 15', short:'Bisturí', icon:'🗡️', angle:'35°–55°', optMin:22, optMax:68, hint:'Trazo horizontal sobre el absceso amarillo fluctuante' },
+    antiseptic:       { id:'antiseptic', name:'Clorhexidina 0.12%', short:'Antiséptico', icon:'🧴', angle:'40°–60°', optMin:25, optMax:72, hint:'Irriga abundantemente la incisión drenada' },
+    dressing:         { id:'dressing', name:'Drenaje y Apósito', short:'Drenaje', icon:'🧻', angle:'Atraumático', optMin:0, optMax:95, hint:'Mantén pulsado para fijar el drenaje estéril abierto' }
+  };
+  TOOLS.forceps.icon = '🔧';
+
+  const CAMERA_PRESETS = [
+    { id:'FRONT', label:'Frente', lx:0, ly:0.45, lz:-0.25, yaw:0, pitch:8, zoom:5.0 },
+    { id:'LEFT_SIDE', label:'Lat. Izq.', lx:-0.25, ly:0.42, lz:-0.55, yaw:-72, pitch:12, zoom:5.1 },
+    { id:'RIGHT_SIDE', label:'Lat. Der.', lx:0.25, ly:0.42, lz:-0.55, yaw:72, pitch:12, zoom:5.1 },
+    { id:'TOP', label:'Arriba', lx:0, ly:0.05, lz:-0.45, yaw:0, pitch:72, zoom:5.0 },
+    { id:'BOTTOM', label:'Abajo', lx:0, ly:1.15, lz:-0.45, yaw:0, pitch:-62, zoom:5.1 }
+  ];
+
+  const MOUTH_ZONES = [
+    { id:'FULL_ARCH', label:'Boca Completa', lx:0, ly:0.45, lz:-0.25, yaw:0, pitch:8, zoom:5.2 },
+    { id:'LEFT_MOLARS', label:'Molares Izq.', lx:-1.3, ly:0.32, lz:-0.72, yaw:-58, pitch:18, zoom:3.3 },
+    { id:'TARGET_MOLAR', label:'Molar 46', lx:-1.18, ly:0.22, lz:-0.55, yaw:-42, pitch:36, zoom:2.6 },
+    { id:'ANTERIOR_RIGHT', label:'Anterior / Der.', lx:0.95, ly:0.32, lz:-0.25, yaw:48, pitch:16, zoom:3.4 },
+    { id:'UPPER_PALATE', label:'Arcada Sup.', lx:0, ly:1.15, lz:-0.45, yaw:0, pitch:-64, zoom:5.1 }
+  ];
+
+  const ANATOMY_LAYERS = [
+    { name:'Esmalte Dental', sub:'Capa externa coronaria', role:'96% hidroxiapatita · Tejido más duro', desc:'Recubre y protege la corona anatómica frente a fuerzas masticatorias y ácidos. Es translúcido y carece de terminaciones nerviosas.', tip:'Preserva el esmalte sano evitando fresados excesivos o angulaciones agresivas.', color:'#0ea5e9' },
+    { name:'Dentina', sub:'Núcleo elástico bajo el esmalte', role:'70% mineral · Túbulos dentinarios', desc:'Tejido amarillento que da color real al diente y absorbe impactos. Contiene túbulos microscópicos conectados a la pulpa.', tip:'Al excavar una caries, la dentina sana suena firme; la cariada se siente blanda y oscura.', color:'#eab308' },
+    { name:'Pulpa Dental', sub:'Cámara y conductos radiculares', role:'Tejido vásculo-nervioso vital', desc:'Aporta sensibilidad, nutrición y defensa inmunológica al diente. Su exposición bacteriana o mecánica produce pulpitis y abscesos.', tip:'Controla siempre la profundidad de la turbina en cavidades profundas.', color:'#ef4444' },
+    { name:'Nervio Alveolar Inferior', sub:'Conducto dentario y ramas apicales', role:'Inervación sensitiva mandibular', desc:'Recorre el interior del hueso mandibular por debajo de los ápices radiculares y emite fibras hacia cada raíz dental.', tip:'En exodoncias profundas e infecciones periapicales se debe proteger este tronco nervioso.', color:'#facc15' },
+    { name:'Ligamento Periodontal', sub:'Fibras de inserción hueso-raíz', role:'Amortiguador viscoelástico', desc:'Conjunto de fibras colágenas que suspenden la raíz dentro del alvéolo y transmiten propiocepción al morder.', tip:'El elevador recto busca seccionar y fatigar estas fibras antes de usar el fórceps.', color:'#00b4a6' },
+    { name:'Encía, Mucosa y Absceso', sub:'Periodonto de protección', role:'Sello biológico y soporte óseo', desc:'La encía sella el cuello dental frente a bacterias; cuando se acumula pus forma un absceso gingival que requiere drenaje.', tip:'Nunca infiltres anestesia directo en el centro del pus: anestesia la periferia sana.', color:'#e05a6d' }
+  ];
+
+  const PATIENTS = [
+    'Sofía Mendoza','Lucía Navarro','Valeria Castro','Camila Rojas','Carlos Ramírez','Mateo Paredes',
+    'Diego Herrera','Andrés Morales','Héctor Valdivia','Roberto Aguilar','Fernando Silva','Ernesto Vega'
+  ];
+  const TOOTH_NOTATIONS = ['Premolar 44', 'Molar 46', 'Premolar 35', 'Canino 43'];
+  // Indices into our 3D arch target teeth (4 primary interactive lower teeth)
+  const TARGET_COORDS = [
+    { x:-0.78, y:0.18, z:0.32, label:'Premolar 44' },
+    { x:-1.38, y:0.18, z:-0.36, label:'Molar 46' },
+    { x: 0.78, y:0.18, z:0.32, label:'Premolar 35' },
+    { x: 1.38, y:0.18, z:-0.36, label:'Molar 36' }
+  ];
+
+  function buildSteps(procId, toothLabel) {
+    if (procId === 'cleaning') return [
+      { title:'1. Exploración Periodontal', tool:'explorer', inst:'Recorre con la sonda el margen gingival para localizar los depósitos de sarro.', coach:'Desliza por el cuello dental (10°–25°)', why:'El sondaje previo mapea cada espícula de cálculo para respetar el cemento.' },
+      { title:'2. Tartrectomía Ultrasónica', tool:'ultrasonic', inst:'Adapta la punta ultrasónica sobre las placas amarillas de sarro para fragmentarlas.', coach:'Barrido horizontal suave y continuo', why:'La cavitación con agua fractura el sarro sin recalentar el esmalte.' },
+      { title:'3. Raspado Fino con Cureta', tool:'curette', inst:'Alisa los restos subgingivales en el surco cervical hasta dejar la superficie lisa.', coach:'Tracción corta hacia coronal (60°–75°)', why:'Elimina el biofilm microscópico y favorece la desinflamación gingival.' },
+      { title:'4. Irrigación y Lavado', tool:'syringe_air_water', inst:'Enjuaga el surco gingival con la jeringa triple para arrastrar restos sueltos.', coach:'Mantén el chorro sobre el área tratada', why:'Despeja la bolsa periodontal para confirmar ausencia de cálculo residual.' },
+      { title:'5. Pulido Coronario', tool:'polishing_cup', inst:'Pule las coronas con la copa de goma para devolver brillo natural al esmalte.', coach:'Movimientos circulares suaves', why:'Una superficie lisa dificulta la nueva adhesión de placa bacteriana.' }
+    ];
+    if (procId === 'filling') return [
+      { title:'1. Remoción Selectiva de Caries', tool:'drill', inst:`Elimina el tejido oscuro cariado de ${toothLabel} conservando las cúspides sanas.`, coach:'Toques ligeros (80°–90°) en la fosa', why:'Preservar dentina sana protege la cámara pulpar de exposición.' },
+      { title:'2. Grabado Ácido (37%)', tool:'etch_gel', inst:'Aplica ácido ortofosfórico al 37% dentro de la cavidad preparada.', coach:'Mantén o desliza sobre el interior', why:'Crea microporos en el esmalte para adhesión micromecánica firme.' },
+      { title:'3. Lavado y Secado Controlado', tool:'syringe_air_water', inst:`Lava todo el gel azul de ${toothLabel} con la jeringa triple.`, coach:'Irriga directamente la cavidad', why:'Evita colapsar el colágeno dentinario y elimina residuos de ácido.' },
+      { title:'4. Adhesivo Dentinario (Bonding)', tool:'bonding', inst:'Frota el adhesivo universal en paredes y piso hasta ver brillo vítreo.', coach:'Frotado activo suave dentro de la fosa', why:'Genera la capa híbrida que sella contra sensibilidad postoperatoria.' },
+      { title:'5. Modelado de Composite', tool:'composite', inst:'Inserta y adapta la resina compuesta en capas hasta nivelar los márgenes.', coach:'Compacta suavemente en la cavidad', why:'La técnica incremental reduce la contracción de polimerización.' },
+      { title:'6. Fotocurado LED (450 nm)', tool:'curing_light', inst:'Mantén la lámpara LED perpendicular sobre el empaste para endurecer la resina.', coach:'Haz azul fijo a 90°', why:'La luz de 450 nm activa fotoiniciadores para dureza definitiva.' },
+      { title:'7. Ajuste y Pulido Oclusal', tool:'polishing_cup', inst:'Pule la restauración para eliminar puntos altos de mordida.', coach:'Pasadas circulares suaves en oclusal', why:'Evita trauma oclusal y retención futura de placa.' }
+    ];
+    if (procId === 'extraction') return [
+      { title:'1. Bloqueo Anestésico Local', tool:'anesthesia', inst:`Infiltra anestesia junto a ${toothLabel} hasta completar el bloqueo sensitivo.`, coach:'Mantén pulsado sobre la encía adyacente', why:'Confirmar anestesia profunda es obligatorio antes de instrumentar.' },
+      { title:'2. Sindesmotomía Gingival', tool:'syndesmotome', inst:`Desinserta las fibras gingivales circulares alrededor de ${toothLabel}.`, coach:'Contornea suavemente el cuello gingival', why:'Protege la mucosa contra desgarros al usar elevador y fórceps.' },
+      { title:'3. Luxación con Elevador', tool:'elevator', inst:`Afloja ${toothLabel} con el elevador recto (30°–45°) en el surco periodontal.`, coach:'Movimientos cortos de cuña y vaivén', why:'Fatigar el ligamento periodontal evita fracturas radiculares.' },
+      { title:'4. Balanceo y Avulsión (Fórceps)', tool:'forceps', inst:'Sujeta bajo el cuello, balancea de lado a lado y tracciona hacia oclusal.', coach:'Oscila y desliza hacia arriba', why:'Dilata las corticales óseas para extraer la pieza íntegra.' },
+      { title:'5. Curetaje Alveolar', tool:'curette', inst:'Limpia el interior del alvéolo para retirar granuloma o esquirlas.', coach:'Raspado suave dentro del hueco', why:'Previene infecciones residuales y permite un coágulo sano.' },
+      { title:'6. Compresión Hemostática', tool:'gauze', inst:'Comprime con gasa estéril sobre el alvéolo para estabilizar el coágulo.', coach:'Presión constante vertical', why:'Previene hemorragias y alveolitis seca.' }
+    ];
+    return [
+      { title:'1. Anestesia Perilesional', tool:'anesthesia', inst:'Anestesia la encía SANA alrededor del absceso (no en el centro del pus).', coach:'Mantén en el borde lateral sano', why:'El pH ácido del pus neutraliza la anestesia y disemina bacterias.' },
+      { title:'2. Incisión Declive (Bisturí N.º 15)', tool:'scalpel', inst:'Incide sobre el punto más fluctuante del absceso para evacuar el exudado.', coach:'Trazo horizontal firme (35°–55°)', why:'Descomprime el periostio y libera el material purulento.' },
+      { title:'3. Ruptura de Lóculos y Desbridamiento', tool:'curette', inst:'Rompe tabiques internos con la cureta para drenar bolsas profundas.', coach:'Movimientos cortos dentro de la cavidad', why:'Evita que queden focos de pus encapsulados.' },
+      { title:'4. Irrigación con Clorhexidina 0.12%', tool:'antiseptic', inst:'Lava abundantemente la incisión abierta hasta aclarar el exudado.', coach:'Chorro continuo antiséptico', why:'Elimina carga bacteriana anaerobia y reduce inflamación.' },
+      { title:'5. Drenaje Estéril Abierto', tool:'dressing', inst:'Coloca el drenaje estéril sin suturar cerrado para mantener vía abierta.', coach:'Mantén pulsado sobre la incisión', why:'Permite salida continua durante 24–48 h y evita recaídas.' }
+    ];
+  }
+
+  function generateSchedule(level, day) {
+    const types = ['cleaning', 'filling', 'extraction', 'infection'];
+    if (day >= 3) types.push('filling');
+    if (day >= 5) types.push('infection');
+    return types.map((procId, idx) => {
+      const proc = PROCEDURES[procId];
+      const toothIdx = (procId === 'extraction') ? (idx % 2 === 0 ? 2 : 1) : (idx % 4);
+      const tLabel = TARGET_COORDS[toothIdx].label;
+      const pName = PATIENTS[(idx * 3 + level * 2 + day) % PATIENTS.length];
+      const titles = {
+        cleaning: level === 1 ? 'Profilaxis y Tartrectomía' : level === 2 ? 'Periodontitis Leve y Sarro' : 'Raspado Subgingival Severo',
+        filling: level === 1 ? 'Obturación Clase I Simple' : level === 2 ? 'Caries Dentinaria Media' : 'Caries Profunda Cerca de Pulpa',
+        extraction: level >= 2 ? 'Exodoncia por Lesión Periapical' : 'Exodoncia Simple Atraumática',
+        infection: level === 1 ? 'Absceso Gingival Localizado' : level === 2 ? 'Absceso Periodontal Agudo' : 'Infección Purulenta con Fístula'
+      };
+      const requiresNerve = (procId === 'filling' && level >= 3) || (procId === 'infection' && level >= 3) || (procId === 'extraction' && level >= 2);
+      return {
+        id: `k${level}_d${day}_s${idx}_${procId}`,
+        procId, level, title: titles[procId], patientName: pName,
+        toothIdx, toothLabel: tLabel, slot: `${String(9+idx).padStart(2,'0')}:${String((idx*15)%60).padStart(2,'0')} · Sillón 1`,
+        diagnosis: `${titles[procId]} en ${tLabel}`,
+        fee: proc.fee + (level - 1) * 40,
+        isEmergency: false, requiresNerve,
+        steps: buildSteps(procId, tLabel)
+      };
+    });
+  }
+
+  function makeSpecialCase(procId, level, isEmergency = false) {
+    const proc = PROCEDURES[procId];
+    const toothIdx = Math.floor(Math.random() * 4);
+    const tLabel = TARGET_COORDS[toothIdx].label;
+    const pName = PATIENTS[Math.floor(Math.random() * PATIENTS.length)];
+    return {
+      id: `${isEmergency ? 'emg' : 'prac'}_${procId}_${Date.now()}`,
+      procId, level, title: isEmergency ? `Urgencia: ${proc.title}` : `Práctica: ${proc.title}`,
+      patientName: pName, toothIdx, toothLabel: tLabel,
+      slot: isEmergency ? 'URGENCIA · Sillón 2' : `PRÁCTICA · ${LEVELS[level].title.toUpperCase()}`,
+      diagnosis: `${proc.title} en ${tLabel}`,
+      fee: proc.fee + (level - 1) * 40 + (isEmergency ? 75 : 0),
+      isEmergency, requiresNerve: level >= 3 || (procId === 'extraction' && level >= 2),
+      steps: buildSteps(procId, tLabel)
+    };
+  }
+
+  /* ======================== PERSISTENCE ======================== */
+  function loadState() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        return {
+          prefs: Object.assign({}, DEFAULT_PREFS, parsed.prefs || {}),
+          prog: Object.assign({ xp:0, patients:0, earnings:0, interCount:0, sumAcc:0, completedIds:[] }, parsed.prog || {}),
+          history: Array.isArray(parsed.history) ? parsed.history : [],
+          currentDay: parsed.currentDay || 1
+        };
+      }
+    } catch (_) {}
+    return {
+      prefs: Object.assign({}, DEFAULT_PREFS),
+      prog: { xp:0, patients:0, earnings:0, interCount:0, sumAcc:0, completedIds:[] },
+      history: [],
+      currentDay: 1
+    };
+  }
+  const appState = loadState();
+  function saveState() {
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(appState)); } catch (_) {}
+  }
+
+  function getRank() {
+    let r = RANKS[0];
+    for (const rank of RANKS) {
+      if (appState.prog.xp >= rank.minXp) r = rank;
+    }
+    return r;
+  }
+  function isLevelUnlocked(lvl) {
+    return lvl <= getRank().maxLevel;
+  }
+  function applyPreset(presetId) {
+    const p = QUALITY_PRESETS[presetId];
+    if (!p) return;
+    appState.prefs.qualityPreset = presetId;
+    if (presetId !== 'CUSTOM') {
+      appState.prefs.renderScale = p.renderScale;
+      appState.prefs.targetFps = p.targetFps;
+      appState.prefs.shaderQuality = p.shaderQuality;
+      appState.prefs.particleQuality = p.particleQuality;
+      appState.prefs.uiAnimationsEnabled = p.uiAnimationsEnabled;
+      if (p.mouthDetailLevel !== undefined) appState.prefs.mouthDetailLevel = p.mouthDetailLevel;
+      if (p.showFullMouth !== undefined) appState.prefs.showFullMouth = p.showFullMouth;
+      if (p.touchAssistEasy !== undefined) appState.prefs.touchAssistEasy = p.touchAssistEasy;
+    }
+    saveState();
+    syncSimPrefs();
+  }
+
+  /* ======================== AUDIO & HAPTICS ======================== */
+  let audioCtx = null, lastToneTime = 0;
+  function playToolSound(freq = 320, dur = 0.055, vol = 0.035, type = 'sine') {
+    if (!appState.prefs.soundEnabled) return;
+    const now = performance.now();
+    if (now - lastToneTime < 75) return;
+    lastToneTime = now;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = type; osc.frequency.value = freq;
+      gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + dur);
+      osc.connect(gain); gain.connect(audioCtx.destination);
+      osc.start(); osc.stop(audioCtx.currentTime + dur);
+    } catch (_) {}
+  }
+  function vibrate(ms = 12) {
+    if (!appState.prefs.hapticsEnabled) return;
+    try { if (navigator.vibrate) navigator.vibrate(ms); } catch (_) {}
+  }
+
+  /* ======================== UTILITY ======================== */
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+  const fmtTime = sec => `${String(Math.floor(sec/60)).padStart(2,'0')}:${String(sec%60).padStart(2,'0')}`;
+  const initials = name => name.split(' ').slice(0,2).map(w=>w[0]).join('').toUpperCase();
+  const avatarColor = name => ['#2ee6d6','#38bdf8','#f59e0b','#10b981','#e879f9','#fb7185'][name.length % 6];
+  const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+  /* ======================== SIMULATOR STATE ======================== */
+  const sim = {
+    activeCase: null,
+    stepIdx: 0,
+    stepProgress: 0,
+    activeTool: 'explorer',
+    isCameraMode: false,
+    showInternalAnatomy: false,
+    tissueIntegrity: 1.0,
+    pressure: 0,
+    tiltOffset: 0,
+    currentAngle: 15,
+    indicator: 'READY',
+    feedbackText: 'Selecciona una herramienta y desliza sobre el modelo 3D',
+    feedbackTone: 'NEUTRAL',
+    elapsedSec: 0,
+    startTime: 0,
+    angleWarn: 0, forceWarn: 0, wrongTool: 0, repairedCount: 0,
+    isTouching: false,
+    complete: false,
+    // Camera
+    yaw: 0, pitch: 12, zoom: 5.0, lx: 0, ly: 0.45, lz: -0.25,
+    tYaw: 0, tPitch: 12, tZoom: 5.0, tLx: 0, tLy: 0.45, tLz: -0.25,
+    // Procedure specifics
+    calculus: new Float32Array(12).fill(1),
+    caries: 1.0, etch: 0, bond: 0, composite: 0, cure: 0, polish: 0,
+    anesthesia: 0, syndesm: 0, luxation: 0, forceps: 0, rockAngle: 0, rockSign: 0, rockReversals: 0,
+    extracted: false, liftY: 0, curettage: 0, gauze: 0,
+    abscess: 1.0, incision: 0, debride: 0, antiseptic: 0, drain: 0,
+    explorerHits: [false, false, false, false],
+    fineScale: 0, rinse: 0, cleanPolish: 0,
+    // Active HUD collapse states
+    cleanMode: false,
+    cHeader: false, cStep: false, cTel: false, cCamBars: false,
+    cZoom: false, cRight: false, cFeedback: false, cTilt: false, cTray: false,
+    showRationale: false,
+    // Pointer tracking
+    camPresetId: 'FRONT', mouthZoneId: null,
+    repairBanner: null, repairBannerTimer: null, repairLog: [],
+    lastToolX: 0, lastToolY: 0, toolFlash: 0
+  };
+
+  const particles = [];
+
+  /* ======================== MAT4 HELPERS ======================== */
+  function mat4Identity() { return new Float32Array([1,0,0,0, 0,1,0,0, 0,0,1,0, 0,0,0,1]); }
+  function mat4Mul(a, b) {
+    const o = new Float32Array(16);
+    for (let r = 0; r < 4; r++) {
+      for (let c = 0; c < 4; c++) {
+        o[c*4+r] = a[r]*b[c*4] + a[4+r]*b[c*4+1] + a[8+r]*b[c*4+2] + a[12+r]*b[c*4+3];
+      }
+    }
+    return o;
+  }
+  function mat4Perspective(fovRad, aspect, near, far) {
+    const f = 1 / Math.tan(fovRad / 2), nf = 1 / (near - far);
+    return new Float32Array([
+      f/aspect,0,0,0, 0,f,0,0, 0,0,(far+near)*nf,-1, 0,0,2*far*near*nf,0
+    ]);
+  }
+  function mat4LookAt(eye, ctr, up) {
+    let zx=eye[0]-ctr[0], zy=eye[1]-ctr[1], zz=eye[2]-ctr[2];
+    let zl=Math.hypot(zx,zy,zz)||1; zx/=zl; zy/=zl; zz/=zl;
+    let xx=up[1]*zz-up[2]*zy, xy=up[2]*zx-up[0]*zz, xz=up[0]*zy-up[1]*zx;
+    let xl=Math.hypot(xx,xy,xz)||1; xx/=xl; xy/=xl; xz/=xl;
+    const yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx;
+    return new Float32Array([
+      xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0,
+      -(xx*eye[0]+xy*eye[1]+xz*eye[2]),
+      -(yx*eye[0]+yy*eye[1]+yz*eye[2]),
+      -(zx*eye[0]+zy*eye[1]+zz*eye[2]), 1
+    ]);
+  }
+  function mat4TRS(tx,ty,tz, rx,ry,rz, sx,sy,sz) {
+    const m = mat4Identity();
+    const cx=Math.cos(rx), sxr=Math.sin(rx), cy=Math.cos(ry), syr=Math.sin(ry), cz=Math.cos(rz), szr=Math.sin(rz);
+    m[0]=cy*cz*sx; m[1]=cy*szr*sx; m[2]=-syr*sx;
+    m[4]=(sxr*syr*cz-cx*szr)*sy; m[5]=(sxr*syr*szr+cx*cz)*sy; m[6]=sxr*cy*sy;
+    m[8]=(cx*syr*cz+sxr*szr)*sz; m[9]=(cx*syr*szr-sxr*cz)*sz; m[10]=cx*cy*sz;
+    m[12]=tx; m[13]=ty; m[14]=tz;
+    return m;
+  }
+
+  /* ======================== PROCEDURAL GEOMETRY ======================== */
+  function makeSphere(lat=10, lon=14, crownMold=false) {
+    const pos=[], norm=[], idx=[];
+    for (let i=0;i<=lat;i++) {
+      const th=i*Math.PI/lat, st=Math.sin(th), ct=Math.cos(th);
+      for (let j=0;j<=lon;j++) {
+        const ph=j*2*Math.PI/lon, sp=Math.sin(ph), cp=Math.cos(ph);
+        let x=cp*st, y=ct, z=sp*st;
+        if (crownMold) {
+          // Subtle anatomical tooth crown flattening + occlusal cusps
+          const taper = y < 0 ? 0.78 + 0.22*(1+y) : 1.0;
+          x *= taper; z *= taper;
+          if (y > 0.45) {
+            const cusp = 0.09 * Math.abs(Math.sin(ph * 2)) * (y - 0.45);
+            y = 0.45 + (y - 0.45) * 0.65 + cusp;
+          }
+        }
+        pos.push(x*0.5, y*0.5, z*0.5);
+        const l=Math.hypot(x,y,z)||1; norm.push(x/l, y/l, z/l);
+      }
+    }
+    for (let i=0;i<lat;i++) for (let j=0;j<lon;j++) {
+      const a=i*(lon+1)+j, b=a+lon+1;
+      idx.push(a,b,a+1, b,b+1,a+1);
+    }
+    return { pos:new Float32Array(pos), norm:new Float32Array(norm), idx:new Uint16Array(idx) };
+  }
+  function makeTorus(R=0.5, r=0.06, segR=28, segr=8) {
+    const pos=[], norm=[], idx=[];
+    for (let i=0;i<=segR;i++) {
+      const u=i*2*Math.PI/segR, cu=Math.cos(u), su=Math.sin(u);
+      for (let j=0;j<=segr;j++) {
+        const v=j*2*Math.PI/segr, cv=Math.cos(v), sv=Math.sin(v);
+        const x=(R+r*cv)*cu, y=r*sv, z=(R+r*cv)*su;
+        pos.push(x,y,z); norm.push(cv*cu, sv, cv*su);
+      }
+    }
+    for (let i=0;i<segR;i++) for (let j=0;j<segr;j++) {
+      const a=i*(segr+1)+j, b=a+segr+1;
+      idx.push(a,b,a+1, b,b+1,a+1);
+    }
+    return { pos:new Float32Array(pos), norm:new Float32Array(norm), idx:new Uint16Array(idx) };
+  }
+  function makeCylinder(seg=14) {
+    const pos=[], norm=[], idx=[];
+    for (let r=0;r<=1;r++) {
+      const y=r-0.5;
+      for (let i=0;i<=seg;i++) {
+        const a=i*2*Math.PI/seg, c=Math.cos(a), s=Math.sin(a);
+        pos.push(c*0.5, y, s*0.5); norm.push(c, 0, s);
+      }
+    }
+    for (let i=0;i<seg;i++) {
+      const a=i, b=a+seg+1;
+      idx.push(a,b,a+1, b,b+1,a+1);
+    }
+    return { pos:new Float32Array(pos), norm:new Float32Array(norm), idx:new Uint16Array(idx) };
+  }
+
+  /* ======================== WEBGL RENDERER ======================== */
+  const canvas = document.getElementById('gl-canvas');
+  let gl = null, prog = null, locs = {}, meshes = {}, glReady = false, rafId = 0, lastFrameMs = 0;
+
+  const VS = `
+    attribute vec3 aPos;
+    attribute vec3 aNorm;
+    uniform mat4 uMVP;
+    uniform mat4 uModel;
+    varying vec3 vNorm;
+    varying vec3 vWorldPos;
+    void main() {
+      vec4 wp = uModel * vec4(aPos, 1.0);
+      vWorldPos = wp.xyz;
+      vNorm = normalize(mat3(uModel) * aNorm);
+      gl_Position = uMVP * vec4(aPos, 1.0);
+    }
+  `;
+  const FS = `
+    precision mediump float;
+    uniform vec4 uColor;
+    uniform vec3 uCamPos;
+    uniform float uShininess;
+    uniform float uSpecStrength;
+    uniform int uShaderQuality;
+    uniform float uIsEnamel;
+    varying vec3 vNorm;
+    varying vec3 vWorldPos;
+    void main() {
+      vec3 N = normalize(vNorm);
+      vec3 L1 = normalize(vec3(2.8, 5.2, 4.6));
+      vec3 V = normalize(uCamPos - vWorldPos);
+      float diff1 = max(dot(N, L1), 0.0);
+      vec3 base = uColor.rgb;
+      if (uShaderQuality >= 2 && uIsEnamel > 0.5) {
+        float stria = sin(vWorldPos.y * 55.0) * 0.018;
+        base += vec3(stria * 0.6, stria * 0.5, stria * 0.35);
+      }
+      vec3 col = base * (0.34 + 0.66 * diff1);
+      if (uShaderQuality >= 1) {
+        vec3 L2 = normalize(vec3(-3.5, 2.0, -2.5));
+        float diff2 = max(dot(N, L2), 0.0) * 0.30;
+        vec3 H1 = normalize(L1 + V);
+        float spec = pow(max(dot(N, H1), 0.0), uShininess) * uSpecStrength;
+        col = base * (0.28 + 0.62 * diff1 + diff2) + vec3(spec);
+      }
+      if (uShaderQuality >= 2) {
+        float rim = pow(1.0 - max(dot(N, V), 0.0), 3.0) * 0.16;
+        vec3 H2 = normalize(normalize(vec3(-1.5, 4.0, 2.0)) + V);
+        float wet = pow(max(dot(N, H2), 0.0), 80.0) * uSpecStrength * 0.45;
+        col += base * rim + vec3(wet);
+      }
+      gl_FragColor = vec4(col, uColor.a);
+    }
+  `;
+
+  function compileShader(type, src) {
+    const sh = gl.createShader(type);
+    gl.shaderSource(sh, src); gl.compileShader(sh);
+    return sh;
+  }
+  function uploadMesh(data) {
+    const vb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, vb); gl.bufferData(gl.ARRAY_BUFFER, data.pos, gl.STATIC_DRAW);
+    const nb = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, nb); gl.bufferData(gl.ARRAY_BUFFER, data.norm, gl.STATIC_DRAW);
+    const ib = gl.createBuffer(); gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, ib); gl.bufferData(gl.ELEMENT_ARRAY_BUFFER, data.idx, gl.STATIC_DRAW);
+    return { vb, nb, ib, count: data.idx.length };
+  }
+
+  function initWebGL() {
+    if (glReady) return true;
+    gl = canvas.getContext('webgl', { antialias: true, alpha: false, powerPreference: 'high-performance' })
+      || canvas.getContext('experimental-webgl');
+    if (!gl) return false;
+    const vs = compileShader(gl.VERTEX_SHADER, VS);
+    const fs = compileShader(gl.FRAGMENT_SHADER, FS);
+    prog = gl.createProgram();
+    gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+    gl.useProgram(prog);
+    locs = {
+      aPos: gl.getAttribLocation(prog, 'aPos'),
+      aNorm: gl.getAttribLocation(prog, 'aNorm'),
+      uMVP: gl.getUniformLocation(prog, 'uMVP'),
+      uModel: gl.getUniformLocation(prog, 'uModel'),
+      uColor: gl.getUniformLocation(prog, 'uColor'),
+      uCamPos: gl.getUniformLocation(prog, 'uCamPos'),
+      uShininess: gl.getUniformLocation(prog, 'uShininess'),
+      uSpecStrength: gl.getUniformLocation(prog, 'uSpecStrength'),
+      uShaderQuality: gl.getUniformLocation(prog, 'uShaderQuality'),
+      uIsEnamel: gl.getUniformLocation(prog, 'uIsEnamel')
+    };
+    meshes.sphere = uploadMesh(makeSphere(12, 16, false));
+    meshes.tooth  = uploadMesh(makeSphere(12, 16, true));
+    meshes.ring   = uploadMesh(makeTorus(0.5, 0.06, 30, 8));
+    meshes.cyl    = uploadMesh(makeCylinder(12));
+    gl.enable(gl.DEPTH_TEST);
+    gl.enable(gl.BLEND);
+    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    glReady = true;
+    return true;
+  }
+
+  function resizeCanvas() {
+    if (!glReady) return;
+    const rect = canvas.getBoundingClientRect();
+    const scale = clamp(appState.prefs.renderScale, 0.5, 1.0);
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    const w = Math.max(300, Math.round(rect.width * dpr * scale));
+    const h = Math.max(300, Math.round(rect.height * dpr * scale));
+    if (canvas.width !== w || canvas.height !== h) {
+      canvas.width = w; canvas.height = h;
+      gl.viewport(0, 0, w, h);
+    }
+  }
+
+  function drawMesh(mesh, vp, model, rgba, shininess=38, spec=0.45, isEnamel=0) {
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.vb);
+    gl.enableVertexAttribArray(locs.aPos);
+    gl.vertexAttribPointer(locs.aPos, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ARRAY_BUFFER, mesh.nb);
+    gl.enableVertexAttribArray(locs.aNorm);
+    gl.vertexAttribPointer(locs.aNorm, 3, gl.FLOAT, false, 0, 0);
+    gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER, mesh.ib);
+    const mvp = mat4Mul(vp, model);
+    gl.uniformMatrix4fv(locs.uMVP, false, mvp);
+    gl.uniformMatrix4fv(locs.uModel, false, model);
+    gl.uniform4f(locs.uColor, rgba[0], rgba[1], rgba[2], rgba[3]);
+    gl.uniform1f(locs.uShininess, shininess);
+    gl.uniform1f(locs.uSpecStrength, spec);
+    gl.uniform1f(locs.uIsEnamel, isEnamel);
+    gl.drawElements(gl.TRIANGLES, mesh.count, gl.UNSIGNED_SHORT, 0);
+  }
+
+  // Generate 14 anatomical teeth positions per arch (smaller realistic proportions)
+  const ARCH_TEETH = [];
+  for (let i = 0; i < 14; i++) {
+    const t = (i / 13) * 2 - 1; // -1..1
+    const angle = t * 1.18;
+    const x = Math.sin(angle) * 1.65;
+    const z = Math.cos(angle) * 1.32 - 0.95;
+    const absIdx = Math.abs(i - 6.5);
+    const isMolar = absIdx >= 4.2;
+    const isPremolar = absIdx >= 2.2 && absIdx < 4.2;
+    const isCanine = absIdx >= 1.2 && absIdx < 2.2;
+    const sx = isMolar ? 0.34 : isPremolar ? 0.25 : isCanine ? 0.21 : 0.20;
+    const sz = isMolar ? 0.32 : isPremolar ? 0.25 : isCanine ? 0.22 : 0.16;
+    const sy = isMolar ? 0.36 : isPremolar ? 0.38 : isCanine ? 0.44 : 0.38;
+    ARCH_TEETH.push({ x, z, rotY: angle, sx, sy, sz, isMolar, isPremolar });
+  }
+
+  function matchTargetIndex(tx, tz) {
+    let best = -1, bestD = 0.46;
+    TARGET_COORDS.forEach((tc, idx) => {
+      const d = Math.hypot(tx - tc.x, tz - tc.z);
+      if (d < bestD) { bestD = d; best = idx; }
+    });
+    return best;
+  }
+
+  function spawnParticle(x, y, z, color, count=1) {
+    const pq = appState.prefs.particleQuality;
+    if (pq <= 0) return;
+    const n = pq === 1 ? Math.max(1, Math.floor(count * 0.5)) : count;
+    for (let i = 0; i < n; i++) {
+      if (particles.length > 90) particles.shift();
+      particles.push({
+        x, y, z,
+        vx: (Math.random()-0.5)*1.4, vy: 0.4+Math.random()*1.1, vz: (Math.random()-0.5)*1.4,
+        life: 0.55 + Math.random()*0.35, color
+      });
+    }
+  }
+
+  function getCameraPos() {
+    const yr = sim.yaw * Math.PI / 180;
+    const pr = sim.pitch * Math.PI / 180;
+    return [
+      sim.lx + Math.sin(yr) * Math.cos(pr) * sim.zoom,
+      sim.ly + Math.sin(pr) * sim.zoom,
+      sim.lz + Math.cos(yr) * Math.cos(pr) * sim.zoom
+    ];
+  }
+
+  function projectToScreen(wx, wy, wz, vp) {
+    const cx = vp[0]*wx + vp[4]*wy + vp[8]*wz + vp[12];
+    const cy = vp[1]*wx + vp[5]*wy + vp[9]*wz + vp[13];
+    const cw = vp[3]*wx + vp[7]*wy + vp[11]*wz + vp[15];
+    if (cw <= 0.01) return null;
+    const ndx = cx / cw, ndy = cy / cw;
+    return { x: (ndx * 0.5 + 0.5), y: (0.5 - ndy * 0.5), d: cw };
+  }
+
+  let lastVP = mat4Identity();
+
+  function renderFrame(now) {
+    rafId = requestAnimationFrame(renderFrame);
+    if (!glReady || !sim.activeCase) return;
+
+    const minFrameMs = appState.prefs.targetFps < 58 ? (1000 / appState.prefs.targetFps) : 0;
+    if (minFrameMs > 0 && now - lastFrameMs < minFrameMs) return;
+    const dt = Math.min(0.05, (now - lastFrameMs) / 1000 || 0.016);
+    lastFrameMs = now;
+
+    resizeCanvas();
+
+    // Smooth responsive camera lerp
+    const k = Math.min(1, dt * 18);
+    sim.yaw += (sim.tYaw - sim.yaw) * k;
+    sim.pitch += (sim.tPitch - sim.pitch) * k;
+    sim.zoom += (sim.tZoom - sim.zoom) * k;
+    sim.lx += (sim.tLx - sim.lx) * k;
+    sim.ly += (sim.tLy - sim.ly) * k;
+    sim.lz += (sim.tLz - sim.lz) * k;
+
+    gl.clearColor(0.04, 0.08, 0.11, 1.0);
+    gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+
+    const aspect = canvas.width / Math.max(1, canvas.height);
+    const proj = mat4Perspective(42 * Math.PI / 180, aspect, 0.1, 40);
+    const eye = getCameraPos();
+    const view = mat4LookAt(eye, [sim.lx, sim.ly, sim.lz], [0, 1, 0]);
+    const vp = mat4Mul(proj, view);
+    lastVP = vp;
+
+    gl.uniform3f(locs.uCamPos, eye[0], eye[1], eye[2]);
+    gl.uniform1i(locs.uShaderQuality, appState.prefs.shaderQuality);
+
+    const c = sim.activeCase;
+    const tc = TARGET_COORDS[c.toothIdx];
+    const showMouth = appState.prefs.showFullMouth || appState.prefs.mouthDetailLevel > 0;
+    const detailLvl = appState.prefs.mouthDetailLevel;
+
+    // 1. Optional Face / Lips / Tongue (controlled by mouthDetailLevel)
+    if (showMouth && detailLvl >= 1) {
+      // Tongue inside lower arch
+      drawMesh(meshes.sphere, vp, mat4TRS(0, -0.18, -0.58, 0.08, 0, 0, 1.85, 0.58, 2.0), [0.80,0.38,0.44,1], 24, 0.35, 0);
+      // Throat dark interior
+      drawMesh(meshes.sphere, vp, mat4TRS(0, 0.52, -2.05, 0, 0, 0, 2.9, 2.4, 1.2), [0.16,0.05,0.07,1], 8, 0.05, 0);
+    }
+    if (showMouth && detailLvl >= 2) {
+      // Soft lips framing upper and lower gums (kept low so lower teeth stay unobstructed)
+      drawMesh(meshes.sphere, vp, mat4TRS(0, -0.82, 0.35, 0, 0, 0, 4.2, 0.62, 1.9), [0.76,0.43,0.44,1], 22, 0.30, 0);
+      drawMesh(meshes.sphere, vp, mat4TRS(0, 1.72, 0.28, 0, 0, 0, 4.2, 0.56, 1.8), [0.78,0.45,0.46,1], 22, 0.30, 0);
+      // Cheeks laterally
+      drawMesh(meshes.sphere, vp, mat4TRS(-2.35, 0.45, -0.65, 0, 0.2, 0, 1.1, 2.6, 2.4), [0.72,0.40,0.42,0.92], 14, 0.15, 0);
+      drawMesh(meshes.sphere, vp, mat4TRS( 2.35, 0.45, -0.65, 0,-0.2, 0, 1.1, 2.6, 2.4), [0.72,0.40,0.42,0.92], 14, 0.15, 0);
+    }
+
+    // 2. Lower & Upper Gingiva arches
+    const gingivaCol = sim.showInternalAnatomy ? [0.85,0.34,0.42,0.36] : [0.86,0.38,0.46,1.0];
+    for (let i=0;i<ARCH_TEETH.length;i++) {
+      const th = ARCH_TEETH[i];
+      drawMesh(meshes.sphere, vp, mat4TRS(th.x*0.98, -0.14, th.z*0.98, 0, th.rotY, 0, th.sx*1.9, 0.46, th.sz*1.9), gingivaCol, 28, 0.38, 0);
+      drawMesh(meshes.sphere, vp, mat4TRS(th.x*0.98,  1.16, th.z*0.98, 0, th.rotY, 0, th.sx*1.9, 0.46, th.sz*1.9), gingivaCol, 28, 0.38, 0);
+    }
+
+    // 3. Conditional Internal Anatomy (Roots, Pulp & Inferior Alveolar Nerve)
+    if (sim.showInternalAnatomy) {
+      for (let i=0;i<ARCH_TEETH.length;i++) {
+        const th = ARCH_TEETH[i];
+        // Root
+        drawMesh(meshes.cyl, vp, mat4TRS(th.x, -0.22, th.z, 0, th.rotY, 0, th.sx*0.46, 0.56, th.sz*0.46), [0.91,0.82,0.58,0.95], 16, 0.15, 0);
+        // Pulp filament
+        drawMesh(meshes.cyl, vp, mat4TRS(th.x, -0.12, th.z, 0, th.rotY, 0, th.sx*0.14, 0.52, th.sz*0.14), [0.94,0.22,0.25,0.95], 20, 0.3, 0);
+        // Inferior alveolar nerve trunk
+        if (i < ARCH_TEETH.length - 1) {
+          const n = ARCH_TEETH[i+1];
+          const mx = (th.x+n.x)*0.5, mz = (th.z+n.z)*0.5;
+          drawMesh(meshes.sphere, vp, mat4TRS(mx, -0.48, mz, 0, 0, 0, 0.30, 0.11, 0.30), [0.98,0.84,0.14,1.0], 30, 0.4, 0);
+        }
+      }
+    }
+
+    // 4. Lower & Upper Teeth (translucent when showing internal anatomy)
+    const enamelAlpha = sim.showInternalAnatomy ? 0.52 : 1.0;
+    for (let i=0;i<ARCH_TEETH.length;i++) {
+      const th = ARCH_TEETH[i];
+      const tIdx = matchTargetIndex(th.x, th.z);
+      const isTarget = (tIdx === c.toothIdx);
+
+      // Lower tooth transform (supports extraction rock & lift animation)
+      let ty = 0.14, rotZ = 0;
+      if (isTarget && c.procId === 'extraction') {
+        if (sim.extracted) {
+          // Empty socket instead of tooth
+          drawMesh(meshes.sphere, vp, mat4TRS(th.x, 0.01, th.z, 0, 0, 0, th.sx*0.95, 0.14, th.sz*0.95), [0.38,0.06,0.08,1], 16, 0.25, 0);
+          if (sim.gauze > 0.05) {
+            drawMesh(meshes.sphere, vp, mat4TRS(th.x, 0.14, th.z, 0, 0, 0, 0.28, 0.18 + sim.gauze*0.08, 0.28), [0.96,0.97,0.98,1], 6, 0.05, 0);
+          }
+          continue;
+        }
+        ty += sim.liftY;
+        rotZ = sim.rockAngle * Math.PI / 180;
+      }
+
+      const shade = isTarget && c.procId === 'cleaning' ? 0.94 + sim.cleanPolish*0.06 : 0.96;
+      const toothCol = isTarget
+        ? [shade, shade*0.98, shade*0.90, enamelAlpha]
+        : [0.93, 0.92, 0.85, enamelAlpha];
+      drawMesh(meshes.tooth, vp, mat4TRS(th.x, ty, th.z, 0, th.rotY, rotZ, th.sx, th.sy, th.sz), toothCol, 64, 0.72, 1.0);
+
+      // Upper opposing tooth
+      drawMesh(meshes.tooth, vp, mat4TRS(th.x, 0.90, th.z, Math.PI, th.rotY, 0, th.sx, th.sy, th.sz), [0.94,0.93,0.87,enamelAlpha], 64, 0.72, 1.0);
+
+      // Cleaning calculus nodules on the 4 target teeth
+      if (c.procId === 'cleaning' && tIdx >= 0) {
+        for (let k=0;k<3;k++) {
+          const val = sim.calculus[tIdx*3 + k];
+          if (val > 0.04) {
+            const ox = (k-1)*0.09, oz = 0.13;
+            const s = 0.085 * val;
+            drawMesh(meshes.sphere, vp, mat4TRS(th.x+ox, 0.02+k*0.02, th.z+oz, 0,0,0, s*1.3, s, s), [0.80,0.68,0.28,1], 14, 0.1, 0);
+          }
+        }
+      }
+    }
+
+    // 5. Procedure-specific overlays on target tooth
+    if (c.procId === 'filling') {
+      if (sim.caries > 0.04) {
+        drawMesh(meshes.sphere, vp, mat4TRS(tc.x, 0.30, tc.z, 0,0,0, 0.17*sim.caries+0.05, 0.09, 0.17*sim.caries+0.05), [0.16,0.10,0.06,1], 8, 0.05, 0);
+      }
+      if (sim.etch > 0.05 && sim.stepIdx === 1) {
+        drawMesh(meshes.sphere, vp, mat4TRS(tc.x, 0.31, tc.z, 0,0,0, 0.16, 0.08, 0.16), [0.12,0.52,0.96,0.85], 40, 0.6, 0);
+      }
+      if (sim.bond > 0.05 && sim.composite < 0.05) {
+        drawMesh(meshes.sphere, vp, mat4TRS(tc.x, 0.31, tc.z, 0,0,0, 0.15, 0.07, 0.15), [0.95,0.92,0.55,0.75], 70, 0.85, 0);
+      }
+      if (sim.composite > 0.05) {
+        const compCol = sim.cure > 0.8 ? [0.94,0.93,0.86,1] : [0.84,0.82,0.72,1];
+        drawMesh(meshes.sphere, vp, mat4TRS(tc.x, 0.30, tc.z, 0,0,0, 0.17*sim.composite, 0.09, 0.17*sim.composite), compCol, 60, 0.65, 1.0);
+      }
+      if (sim.activeTool === 'curing_light' && sim.isTouching) {
+        drawMesh(meshes.sphere, vp, mat4TRS(tc.x, 0.42, tc.z, 0,0,0, 0.34, 0.34, 0.34), [0.22,0.55,1.0,0.38], 10, 0.2, 0);
+      }
+    }
+
+    if (c.procId === 'infection') {
+      const sw = 0.24 * Math.max(0.28, sim.abscess);
+      const col = sim.abscess > 0.45 ? [0.95,0.78,0.22,1] : [0.88,0.32,0.36,1];
+      drawMesh(meshes.sphere, vp, mat4TRS(tc.x, -0.02, tc.z+0.20, 0,0,0, sw*1.3, sw, sw), col, 26, 0.45, 0);
+      if (sim.drain > 0.1) {
+        drawMesh(meshes.cyl, vp, mat4TRS(tc.x, -0.01, tc.z+0.28, 0.4, 0, 0.4, 0.06, 0.20, 0.06), [0.22,0.85,0.78,1], 14, 0.2, 0);
+      }
+    }
+
+    if (c.procId === 'extraction' && sim.anesthesia > 0.05 && sim.stepIdx === 0) {
+      drawMesh(meshes.sphere, vp, mat4TRS(tc.x, 0.02, tc.z+0.22, 0,0,0, 0.14+sim.anesthesia*0.26, 0.12, 0.14+sim.anesthesia*0.26), [0.22,0.75,0.98,0.38], 20, 0.3, 0);
+    }
+
+    // 6. Glowing 3D Guide Beacon Ring (controlled by Settings)
+    if (appState.prefs.show3dGuideBeacon && !sim.complete) {
+      const pulse = 1.0 + Math.sin(now * 0.006) * 0.13;
+      const by = (c.procId === 'infection') ? 0.02 : (c.procId === 'filling' ? 0.36 : 0.32);
+      const bz = (c.procId === 'infection') ? tc.z + 0.22 : tc.z;
+      const beaconCol = sim.indicator === 'OPTIMAL' ? [0.06,0.9,0.55,0.85]
+        : (sim.indicator === 'ANGLE_WARNING' ? [0.98,0.68,0.12,0.85] : [0.18,0.90,0.84,0.85]);
+      drawMesh(meshes.ring, vp, mat4TRS(tc.x, by, bz, 0, now*0.001, 0, 0.56*pulse, 0.56*pulse, 0.56*pulse), beaconCol, 40, 0.5, 0);
+    }
+
+    // 7. Particles / Spray
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.life -= dt;
+      if (p.life <= 0) { particles.splice(i, 1); continue; }
+      p.x += p.vx * dt; p.y += p.vy * dt; p.z += p.vz * dt; p.vy -= 2.0 * dt;
+      const s = 0.065 * p.life;
+      drawMesh(meshes.sphere, vp, mat4TRS(p.x, p.y, p.z, 0,0,0, s,s,s), [p.color[0], p.color[1], p.color[2], Math.min(1, p.life*1.6)], 12, 0.2, 0);
+    }
+  }
+  /* ======================== PROCEDURE ENGINE ======================== */
+  function syncSimPrefs() {
+    const scr = document.getElementById('sim-screen');
+    if (scr) scr.classList.toggle('no-anim', !appState.prefs.uiAnimationsEnabled);
+    if (sim.activeCase) {
+      updateSimHUD();
+      resizeCanvas();
+    }
+  }
+
+  function focusTargetTooth() {
+    if (!sim.activeCase) return;
+    const tc = TARGET_COORDS[sim.activeCase.toothIdx];
+    sim.tLx = tc.x; sim.tLy = tc.y + 0.08; sim.tLz = tc.z;
+    sim.tZoom = 2.65;
+    sim.tPitch = sim.activeCase.procId === 'infection' ? 18 : 34;
+    sim.tYaw = tc.x < 0 ? -38 : 38;
+  }
+
+  function applyCamPreset(id) {
+    const p = CAMERA_PRESETS.find(x => x.id === id);
+    if (!p) return;
+    sim.camPresetId = id; sim.mouthZoneId = null;
+    sim.tLx = p.lx; sim.tLy = p.ly; sim.tLz = p.lz;
+    sim.tYaw = p.yaw; sim.tPitch = p.pitch; sim.tZoom = p.zoom;
+    renderSimCameraBars();
+  }
+
+  function applyMouthZone(id) {
+    const z = MOUTH_ZONES.find(x => x.id === id);
+    if (!z) return;
+    sim.mouthZoneId = id; sim.camPresetId = null;
+    sim.tLx = z.lx; sim.tLy = z.ly; sim.tLz = z.lz;
+    sim.tYaw = z.yaw; sim.tPitch = z.pitch; sim.tZoom = z.zoom;
+    renderSimCameraBars();
+  }
+
+  function setFeedback(txt, tone='NEUTRAL') {
+    sim.feedbackText = txt; sim.feedbackTone = tone;
+  }
+
+  function computeOptimalAngle(toolId) {
+    const t = TOOLS[toolId];
+    return t ? Math.round((t.optMin + t.optMax) * 0.5) : 30;
+  }
+
+  function advanceStep(nextIdx) {
+    const c = sim.activeCase;
+    if (!c) return;
+    if (nextIdx >= c.steps.length) {
+      finishProcedure();
+      return;
+    }
+    sim.stepIdx = nextIdx;
+    sim.stepProgress = 0;
+    sim.showRationale = false;
+    vibrate(25);
+    playToolSound(620, 0.14, 0.05, 'triangle');
+    const step = c.steps[nextIdx];
+    if (appState.prefs.guidedMode || appState.prefs.learnedAiFixes.includes('AUTO_SYNC_STEP_TOOL')) {
+      sim.activeTool = step.tool;
+    }
+    if (appState.prefs.autoFocusToothOnStep) {
+      focusTargetTooth();
+    }
+    setFeedback(`¡Excelente! Siguiente: ${step.title}`, 'GOOD');
+    updateSimHUD();
+    renderToolTray();
+  }
+
+  function processToolInteraction(nx, ny, dx, dy, active) {
+    if (!sim.activeCase || sim.complete) return;
+    sim.isTouching = active;
+    if (!active) {
+      sim.pressure = Math.max(0, sim.pressure * 0.25);
+      sim.indicator = 'READY';
+      if (appState.prefs.autoRetractHudOnTouch) updateSimHUD();
+      return;
+    }
+    const c = sim.activeCase;
+    const step = c.steps[sim.stepIdx];
+    const tc = TARGET_COORDS[c.toothIdx];
+    const speed = clamp(appState.prefs.toolSpeedMultiplier, 0.7, 1.8);
+    const hasAngleRule = appState.prefs.learnedAiFixes.includes('AUTO_CALIBRATE_ANGLE');
+    const hasPressureRule = appState.prefs.learnedAiFixes.includes('PRESSURE_DAMPENING');
+
+    // Screen proximity check against target tooth (touchAssistEasy makes hitting effortless)
+    const proj = projectToScreen(tc.x, tc.y + (c.procId === 'infection' ? -0.15 : 0.1), tc.z + (c.procId === 'infection' ? 0.18 : 0), lastVP);
+    const dist = proj ? Math.hypot(nx - proj.x, ny - proj.y) : 0.2;
+    const hitRadius = appState.prefs.touchAssistEasy ? 0.28 : 0.15;
+
+    // In cleaning explorer/ultrasonic steps, allow touching any of the 4 lower teeth
+    let hitAnyTooth = false;
+    if (c.procId === 'cleaning' && (sim.stepIdx === 0 || sim.stepIdx === 1)) {
+      for (let i=0;i<TARGET_COORDS.length;i++) {
+        const pt = projectToScreen(TARGET_COORDS[i].x, 0.14, TARGET_COORDS[i].z, lastVP);
+        if (pt && Math.hypot(nx - pt.x, ny - pt.y) < hitRadius) {
+          hitAnyTooth = true;
+          if (sim.stepIdx === 0) sim.explorerHits[i] = true;
+          else {
+            for (let k=0;k<3;k++) {
+              sim.calculus[i*3+k] = Math.max(0, sim.calculus[i*3+k] - 0.08 * speed);
+            }
+          }
+        }
+      }
+    }
+
+    if (dist > hitRadius && !hitAnyTooth) {
+      setFeedback('Desliza el dedo sobre el anillo luminoso 3D', 'NEUTRAL');
+      sim.pressure = 0.1;
+      if (appState.prefs.autoRetractHudOnTouch) updateSimHUD();
+      return;
+    }
+
+    // Wrong tool check in guided mode
+    if (appState.prefs.guidedMode && sim.activeTool !== step.tool) {
+      sim.wrongTool++;
+      sim.indicator = 'ANGLE_WARNING';
+      vibrate(35);
+      setFeedback(`Usa ${TOOLS[step.tool].name} para este paso`, 'WARNING');
+      updateSimHUD();
+      return;
+    }
+
+    // Angle & pressure calculation
+    const tool = TOOLS[sim.activeTool];
+    const baseOpt = computeOptimalAngle(sim.activeTool);
+    const angleDeg = hasAngleRule ? Math.round(baseOpt + sim.tiltOffset * 0.2) : Math.round(baseOpt + sim.tiltOffset);
+    sim.currentAngle = clamp(angleDeg, 0, 95);
+    const angleOk = hasAngleRule || (sim.currentAngle >= tool.optMin - 10 && sim.currentAngle <= tool.optMax + 10);
+
+    const motion = Math.hypot(dx, dy);
+    sim.pressure = clamp((motion * 0.045 + 0.32) * (hasPressureRule ? 0.65 : 1.0), 0.1, 1.0);
+    if (sim.pressure > 0.90 && !hasPressureRule) {
+      sim.forceWarn++;
+      sim.tissueIntegrity = Math.max(0.42, sim.tissueIntegrity - 0.008);
+      sim.indicator = 'PRESSURE_WARNING';
+      setFeedback('¡Presión excesiva! Desliza más suave', 'DANGER');
+    } else if (!angleOk) {
+      sim.angleWarn++;
+      sim.tissueIntegrity = Math.max(0.48, sim.tissueIntegrity - 0.004);
+      sim.indicator = 'ANGLE_WARNING';
+      setFeedback(`Ajusta la inclinación (${tool.angle})`, 'WARNING');
+    } else {
+      sim.indicator = 'OPTIMAL';
+      setFeedback(`Técnica óptima · ${step.title}`, 'GOOD');
+    }
+
+    const rate = (angleOk ? 1.0 : 0.45) * speed;
+
+    // Advance procedure-specific state
+    if (c.procId === 'cleaning') {
+      if (sim.stepIdx === 0) {
+        const doneCount = sim.explorerHits.filter(Boolean).length;
+        sim.stepProgress = Math.max(sim.stepProgress, clamp(doneCount / 4 + 0.04 * rate, 0, 1));
+        if (doneCount >= 4 || sim.stepProgress >= 1) advanceStep(1);
+        playToolSound(480, 0.04, 0.02, 'sine');
+      } else if (sim.stepIdx === 1) {
+        let sum = 0; for (let i=0;i<12;i++) sum += sim.calculus[i];
+        sim.stepProgress = clamp(1 - sum / 12, 0, 1);
+        spawnParticle(tc.x, 0.25, tc.z+0.1, [0.85,0.75,0.35], 2);
+        playToolSound(720, 0.05, 0.025, 'sawtooth');
+        if (sim.stepProgress >= 0.94) { sim.calculus.fill(0); advanceStep(2); }
+      } else if (sim.stepIdx === 2) {
+        sim.fineScale = clamp(sim.fineScale + 0.045 * rate, 0, 1);
+        sim.stepProgress = sim.fineScale;
+        spawnParticle(tc.x, 0.16, tc.z+0.12, [0.95,0.95,0.98], 1);
+        playToolSound(360, 0.04, 0.02, 'triangle');
+        if (sim.fineScale >= 1) advanceStep(3);
+      } else if (sim.stepIdx === 3) {
+        sim.rinse = clamp(sim.rinse + 0.05 * rate, 0, 1);
+        sim.stepProgress = sim.rinse;
+        spawnParticle(tc.x, 0.28, tc.z, [0.35,0.82,1.0], 3);
+        playToolSound(900, 0.05, 0.02, 'sine');
+        if (sim.rinse >= 1) advanceStep(4);
+      } else if (sim.stepIdx === 4) {
+        sim.cleanPolish = clamp(sim.cleanPolish + 0.05 * rate, 0, 1);
+        sim.stepProgress = sim.cleanPolish;
+        spawnParticle(tc.x, 0.30, tc.z, [0.9,1.0,0.98], 2);
+        playToolSound(520, 0.04, 0.02, 'sine');
+        if (sim.cleanPolish >= 1) advanceStep(5);
+      }
+    } else if (c.procId === 'filling') {
+      if (sim.stepIdx === 0) {
+        sim.caries = clamp(sim.caries - 0.042 * rate, 0, 1);
+        sim.stepProgress = 1 - sim.caries;
+        spawnParticle(tc.x, 0.32, tc.z, [0.28,0.18,0.1], 2);
+        playToolSound(860, 0.05, 0.025, 'sawtooth');
+        if (sim.caries <= 0.04) { sim.caries = 0; advanceStep(1); }
+      } else if (sim.stepIdx === 1) {
+        sim.etch = clamp(sim.etch + 0.05 * rate, 0, 1); sim.stepProgress = sim.etch;
+        spawnParticle(tc.x, 0.32, tc.z, [0.15,0.55,1.0], 1);
+        if (sim.etch >= 1) advanceStep(2);
+      } else if (sim.stepIdx === 2) {
+        sim.rinse = clamp(sim.rinse + 0.055 * rate, 0, 1); sim.stepProgress = sim.rinse;
+        spawnParticle(tc.x, 0.32, tc.z, [0.45,0.86,1.0], 3);
+        playToolSound(940, 0.04, 0.02, 'sine');
+        if (sim.rinse >= 1) advanceStep(3);
+      } else if (sim.stepIdx === 3) {
+        sim.bond = clamp(sim.bond + 0.052 * rate, 0, 1); sim.stepProgress = sim.bond;
+        if (sim.bond >= 1) advanceStep(4);
+      } else if (sim.stepIdx === 4) {
+        sim.composite = clamp(sim.composite + 0.048 * rate, 0, 1); sim.stepProgress = sim.composite;
+        if (sim.composite >= 1) advanceStep(5);
+      } else if (sim.stepIdx === 5) {
+        sim.cure = clamp(sim.cure + 0.045 * rate, 0, 1); sim.stepProgress = sim.cure;
+        spawnParticle(tc.x, 0.36, tc.z, [0.22,0.62,1.0], 2);
+        playToolSound(640, 0.04, 0.015, 'sine');
+        if (sim.cure >= 1) advanceStep(6);
+      } else if (sim.stepIdx === 6) {
+        sim.polish = clamp(sim.polish + 0.055 * rate, 0, 1); sim.stepProgress = sim.polish;
+        spawnParticle(tc.x, 0.33, tc.z, [0.95,0.98,1.0], 2);
+        if (sim.polish >= 1) advanceStep(7);
+      }
+    } else if (c.procId === 'extraction') {
+      if (sim.stepIdx === 0) {
+        sim.anesthesia = clamp(sim.anesthesia + 0.05 * rate, 0, 1); sim.stepProgress = sim.anesthesia;
+        spawnParticle(tc.x, 0.06, tc.z+0.2, [0.3,0.8,1.0], 1);
+        if (sim.anesthesia >= 1) advanceStep(1);
+      } else if (sim.stepIdx === 1) {
+        sim.syndesm = clamp(sim.syndesm + 0.052 * rate, 0, 1); sim.stepProgress = sim.syndesm;
+        if (sim.syndesm >= 1) advanceStep(2);
+      } else if (sim.stepIdx === 2) {
+        sim.luxation = clamp(sim.luxation + 0.045 * rate, 0, 1);
+        sim.rockAngle = Math.sin(performance.now() * 0.015) * 10 * sim.luxation;
+        sim.stepProgress = sim.luxation;
+        playToolSound(220, 0.05, 0.03, 'triangle');
+        if (sim.luxation >= 1) advanceStep(3);
+      } else if (sim.stepIdx === 3) {
+        if (Math.abs(dx) > 1.0) {
+          const s = dx > 0 ? 1 : -1;
+          if (sim.rockSign !== 0 && s !== sim.rockSign) sim.rockReversals++;
+          sim.rockSign = s;
+        }
+        sim.rockAngle = clamp(sim.rockAngle + dx * 0.45, -18, 18);
+        sim.forceps = clamp(sim.forceps + 0.042 * rate, 0, 1);
+        sim.liftY = sim.forceps * 0.34;
+        sim.stepProgress = sim.forceps;
+        if (sim.forceps >= 1) { sim.extracted = true; sim.rockAngle = 0; advanceStep(4); }
+      } else if (sim.stepIdx === 4) {
+        sim.curettage = clamp(sim.curettage + 0.052 * rate, 0, 1); sim.stepProgress = sim.curettage;
+        spawnParticle(tc.x, 0.14, tc.z, [0.85,0.2,0.2], 2);
+        if (sim.curettage >= 1) advanceStep(5);
+      } else if (sim.stepIdx === 5) {
+        sim.gauze = clamp(sim.gauze + 0.055 * rate, 0, 1); sim.stepProgress = sim.gauze;
+        if (sim.gauze >= 1) advanceStep(6);
+      }
+    } else if (c.procId === 'infection') {
+      if (sim.stepIdx === 0) {
+        sim.anesthesia = clamp(sim.anesthesia + 0.05 * rate, 0, 1); sim.stepProgress = sim.anesthesia;
+        spawnParticle(tc.x, 0.02, tc.z+0.2, [0.3,0.8,1.0], 1);
+        if (sim.anesthesia >= 1) advanceStep(1);
+      } else if (sim.stepIdx === 1) {
+        sim.incision = clamp(sim.incision + 0.048 * rate, 0, 1);
+        sim.abscess = clamp(1 - sim.incision * 0.65, 0.3, 1);
+        sim.stepProgress = sim.incision;
+        spawnParticle(tc.x, 0.02, tc.z+0.22, [0.95,0.86,0.3], 2);
+        playToolSound(300, 0.04, 0.025, 'triangle');
+        if (sim.incision >= 1) advanceStep(2);
+      } else if (sim.stepIdx === 2) {
+        sim.debride = clamp(sim.debride + 0.052 * rate, 0, 1);
+        sim.abscess = Math.max(0.28, 0.45 - sim.debride * 0.17);
+        sim.stepProgress = sim.debride;
+        if (sim.debride >= 1) advanceStep(3);
+      } else if (sim.stepIdx === 3) {
+        sim.antiseptic = clamp(sim.antiseptic + 0.055 * rate, 0, 1); sim.stepProgress = sim.antiseptic;
+        spawnParticle(tc.x, 0.06, tc.z+0.25, [0.22,0.85,0.92], 3);
+        playToolSound(920, 0.04, 0.02, 'sine');
+        if (sim.antiseptic >= 1) advanceStep(4);
+      } else if (sim.stepIdx === 4) {
+        sim.drain = clamp(sim.drain + 0.058 * rate, 0, 1); sim.stepProgress = sim.drain;
+        if (sim.drain >= 1) advanceStep(5);
+      }
+    }
+    updateSimHUD();
+  }
+
+  function finishProcedure() {
+    sim.complete = true; sim.stepProgress = 1;
+    vibrate(50); playToolSound(784, 0.18, 0.06, 'triangle');
+    const c = sim.activeCase;
+    const tissue = Math.round(sim.tissueIntegrity * 100);
+    const pressure = clamp(100 - sim.forceWarn * 6, 45, 100);
+    const angle = clamp(100 - sim.angleWarn * 5, 45, 100);
+    const seq = clamp(100 - sim.wrongTool * 8, 50, 100);
+    const accuracy = Math.round(tissue*0.3 + pressure*0.25 + angle*0.25 + seq*0.2);
+    const stars = accuracy >= 88 ? 3 : accuracy >= 70 ? 2 : 1;
+    const xp = Math.round(60 + accuracy * 0.9 + (c.level - 1) * 40);
+
+    const prevRank = getRank();
+    appState.prog.xp += xp;
+    appState.prog.patients += 1;
+    appState.prog.earnings += c.fee;
+    appState.prog.sumAcc += accuracy;
+    if (c.level >= 2) appState.prog.interCount += 1;
+    if (!appState.prog.completedIds.includes(c.id)) appState.prog.completedIds.push(c.id);
+    const newRank = getRank();
+
+    const entry = {
+      id: Date.now(), procId: c.procId, level: c.level, title: c.title,
+      patientName: c.patientName, toothLabel: c.toothLabel, diagnosis: c.diagnosis,
+      accuracy, tissue, pressure, angle, seq, stars, elapsedSec: sim.elapsedSec,
+      fee: c.fee, xp, errors: sim.forceWarn + sim.angleWarn + sim.wrongTool,
+      date: new Date().toLocaleString('es-ES', { dateStyle: 'short', timeStyle: 'short' })
+    };
+    appState.history.unshift(entry);
+    if (appState.history.length > 60) appState.history.pop();
+    saveState();
+
+    showDebriefModal(entry, newRank.tier > prevRank.tier ? newRank : null);
+  }
+
+  /* ======================== POINTER & TOUCH EVENTS ======================== */
+  let pointers = new Map(), prevPinchDist = 0, prevCenter = null;
+
+  function onPointerDown(e) {
+    canvas.setPointerCapture(e.pointerId);
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pointers.size === 2) {
+      const pts = [...pointers.values()];
+      prevPinchDist = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      prevCenter = { x: (pts[0].x + pts[1].x)/2, y: (pts[0].y + pts[1].y)/2 };
+      sim.isTouching = false;
+      return;
+    }
+    const r = canvas.getBoundingClientRect();
+    const nx = (e.clientX - r.left) / Math.max(1, r.width);
+    const ny = (e.clientY - r.top) / Math.max(1, r.height);
+    if (!sim.isCameraMode) processToolInteraction(nx, ny, 0, 0, true);
+  }
+
+  function onPointerMove(e) {
+    const prev = pointers.get(e.pointerId);
+    if (!prev) return;
+    const dx = e.clientX - prev.x, dy = e.clientY - prev.y;
+    pointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    const sens = clamp(appState.prefs.cameraSensitivity, 0.6, 2.0);
+
+    if (pointers.size >= 2) {
+      const pts = [...pointers.values()];
+      const d = Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y);
+      const ctr = { x: (pts[0].x + pts[1].x)/2, y: (pts[0].y + pts[1].y)/2 };
+      if (prevPinchDist > 10) {
+        const factor = 1 + ((d / prevPinchDist) - 1) * sens;
+        sim.tZoom = clamp(sim.tZoom / clamp(factor, 0.7, 1.45), 1.45, 7.6);
+      }
+      if (prevCenter) {
+        const pdx = (ctr.x - prevCenter.x) * sens, pdy = (ctr.y - prevCenter.y) * sens;
+        const ps = 0.004 * (sim.tZoom / 5.0);
+        const yr = sim.yaw * Math.PI / 180;
+        sim.tLx = clamp(sim.tLx - pdx * ps * Math.cos(yr), -2.8, 2.8);
+        sim.tLz = clamp(sim.tLz + pdx * ps * Math.sin(yr), -2.8, 1.0);
+        sim.tLy = clamp(sim.tLy + pdy * ps, -0.3, 2.2);
+      }
+      prevPinchDist = d; prevCenter = ctr;
+      return;
+    }
+
+    if (sim.isCameraMode) {
+      sim.tYaw = clamp(sim.tYaw - dx * 0.36 * sens, -115, 115);
+      sim.tPitch = clamp(sim.tPitch + dy * 0.30 * sens, -78, 82);
+    } else {
+      const r = canvas.getBoundingClientRect();
+      const nx = (e.clientX - r.left) / Math.max(1, r.width);
+      const ny = (e.clientY - r.top) / Math.max(1, r.height);
+      processToolInteraction(nx, ny, dx, dy, true);
+    }
+  }
+
+  function onPointerUp(e) {
+    pointers.delete(e.pointerId);
+    if (pointers.size < 2) { prevPinchDist = 0; prevCenter = null; }
+    if (pointers.size === 0) processToolInteraction(0, 0, 0, 0, false);
+  }
+
+  function onWheel(e) {
+    e.preventDefault();
+    const sens = clamp(appState.prefs.cameraSensitivity, 0.6, 2.0);
+    sim.tZoom = clamp(sim.tZoom + Math.sign(e.deltaY) * 0.38 * sens, 1.45, 7.6);
+  }
+
+  canvas.addEventListener('pointerdown', onPointerDown);
+  canvas.addEventListener('pointermove', onPointerMove);
+  canvas.addEventListener('pointerup', onPointerUp);
+  canvas.addEventListener('pointercancel', onPointerUp);
+  canvas.addEventListener('wheel', onWheel, { passive: false });
+
+  /* ======================== SIMULATOR LIFECYCLE ======================== */
+  let timerInterval = null;
+
+  function startCase(caseObj) {
+    sim.activeCase = caseObj;
+    sim.stepIdx = 0; sim.stepProgress = 0; sim.complete = false;
+    sim.activeTool = caseObj.steps[0].tool;
+    sim.isCameraMode = false;
+    sim.showInternalAnatomy = Boolean(caseObj.requiresNerve) || appState.prefs.learnedAiFixes.includes('NERVE_ANATOMY_GUARD');
+    sim.tissueIntegrity = 1.0; sim.pressure = 0; sim.tiltOffset = 0;
+    sim.angleWarn = 0; sim.forceWarn = 0; sim.wrongTool = 0;
+    sim.indicator = 'READY';
+    sim.calculus.fill(1);
+    sim.caries = 1; sim.etch = 0; sim.bond = 0; sim.composite = 0; sim.cure = 0; sim.polish = 0;
+    sim.anesthesia = 0; sim.syndesm = 0; sim.luxation = 0; sim.forceps = 0; sim.rockAngle = 0;
+    sim.rockSign = 0; sim.rockReversals = 0; sim.extracted = false; sim.liftY = 0; sim.curettage = 0; sim.gauze = 0;
+    sim.abscess = 1; sim.incision = 0; sim.debride = 0; sim.antiseptic = 0; sim.drain = 0;
+    sim.explorerHits = [false,false,false,false]; sim.fineScale = 0; sim.rinse = 0; sim.cleanPolish = 0;
+    sim.cleanMode = Boolean(appState.prefs.startInCleanMode);
+    sim.cHeader = false; sim.cStep = false; sim.cTel = false; sim.cCamBars = false;
+    sim.cZoom = false; sim.cRight = false; sim.cFeedback = false; sim.cTilt = false; sim.cTray = false;
+    sim.showRationale = false; sim.elapsedSec = 0; sim.startTime = Date.now();
+    particles.length = 0;
+    document.getElementById('tilt-slider').value = '0';
+
+    setFeedback(`Inicia con ${TOOLS[sim.activeTool].name}`, 'NEUTRAL');
+    applyCamPreset('FRONT');
+    document.getElementById('sim-screen').classList.remove('hidden');
+    syncSimPrefs();
+    initWebGL();
+    resizeCanvas();
+    if (!rafId) rafId = requestAnimationFrame(renderFrame);
+
+    renderSimCameraBars();
+    renderToolTray();
+    updateSimHUD();
+
+    clearInterval(timerInterval);
+    timerInterval = setInterval(() => {
+      if (!sim.complete && sim.activeCase) {
+        sim.elapsedSec = Math.floor((Date.now() - sim.startTime) / 1000);
+        const el = document.getElementById('sim-tooth-timer');
+        if (el) el.textContent = `${sim.activeCase.toothLabel} · ${fmtTime(sim.elapsedSec)}`;
+      }
+    }, 1000);
+  }
+
+  function closeSimulator() {
+    clearInterval(timerInterval);
+    sim.activeCase = null;
+    document.getElementById('sim-screen').classList.add('hidden');
+    closeModal();
+    renderAllTabs();
+  }
+
+  function renderSimCameraBars() {
+    const pRow = document.getElementById('camera-presets-row');
+    pRow.innerHTML = CAMERA_PRESETS.map(p =>
+      `<button class="chip-btn ${sim.camPresetId===p.id?'active':''}" data-preset="${p.id}">${p.label}</button>`
+    ).join('');
+    pRow.querySelectorAll('button').forEach(b => b.onclick = () => applyCamPreset(b.dataset.preset));
+
+    const zRow = document.getElementById('mouth-zones-row');
+    zRow.innerHTML = MOUTH_ZONES.map(z =>
+      `<button class="chip-btn ${sim.mouthZoneId===z.id?'zone-active':''}" data-zone="${z.id}">${z.label}</button>`
+    ).join('');
+    zRow.querySelectorAll('button').forEach(b => b.onclick = () => applyMouthZone(b.dataset.zone));
+  }
+
+  function renderToolTray() {
+    const c = sim.activeCase; if (!c) return;
+    const step = c.steps[sim.stepIdx];
+    const row = document.getElementById('tool-tray-row');
+    row.innerHTML = c.steps.map((s, idx) => {
+      const t = TOOLS[s.tool];
+      const sel = (sim.activeTool === s.tool && !sim.isCameraMode);
+      const rec = (appState.prefs.guidedMode && step.tool === s.tool);
+      return `<button class="tool-chip ${sel?'selected':rec?'recommended':''}" data-tool="${s.tool}">
+        <span style="font-size:18px;">${t.icon}</span>
+        <span style="text-align:left;line-height:1.15;">
+          <span class="tool-chip-name">${idx+1}. ${t.short}</span>
+          ${rec && !sel ? '<span class="tool-chip-sub" style="display:block;">Usar ahora</span>' : ''}
+        </span>
+      </button>`;
+    }).join('');
+    row.querySelectorAll('button').forEach(b => b.onclick = () => {
+      sim.activeTool = b.dataset.tool;
+      sim.isCameraMode = false;
+      renderToolTray();
+      updateSimHUD();
+    });
+  }
+
+  function updateSimHUD() {
+    const c = sim.activeCase; if (!c) return;
+    const p = appState.prefs;
+    const step = c.steps[sim.stepIdx] || c.steps[c.steps.length-1];
+    const autoHide = p.autoRetractHudOnTouch && sim.isTouching;
+    const master = !sim.cleanMode && !autoHide;
+
+    const show = (elId, cond) => document.getElementById(elId)?.classList.toggle('hidden', !cond);
+
+    const indCol = sim.indicator==='OPTIMAL' ? 'var(--green)'
+      : sim.indicator==='ANGLE_WARNING' ? 'var(--amber)'
+      : (sim.indicator==='PRESSURE_WARNING' ? 'var(--red)' : 'var(--cyan)');
+
+    document.getElementById('sim-warning-frame').style.borderColor =
+      (sim.indicator==='ANGLE_WARNING' || sim.indicator==='PRESSURE_WARNING') ? indCol : 'transparent';
+
+    const showMini = !master || !p.hudShowHeaderBar || sim.cHeader;
+    show('sim-corner-bar', showMini);
+    show('sim-mini-spacer', showMini && master);
+    document.getElementById('mini-dot').style.background = indCol;
+    document.getElementById('mini-step-text').textContent = `Paso ${Math.min(sim.stepIdx+1,c.steps.length)}/${c.steps.length} · ${TOOLS[step.tool].short}`;
+    document.getElementById('mini-sub-text').textContent = sim.cleanMode ? 'Mostrar paneles' : 'Ver barra superior';
+
+    show('hud-header', master && p.hudShowHeaderBar && !sim.cHeader);
+    document.getElementById('sim-patient-name').textContent = c.patientName;
+    document.getElementById('sim-tooth-timer').textContent = `${c.toothLabel} · ${fmtTime(sim.elapsedSec)}`;
+    document.getElementById('hdr-dot').style.background = indCol;
+    document.getElementById('hdr-integrity').textContent = `${Math.round(sim.tissueIntegrity*100)}%`;
+
+    show('hud-step-card', master && p.hudShowStepGuide && !sim.cStep);
+    show('hud-step-collapsed', master && p.hudShowStepGuide && sim.cStep);
+    document.getElementById('step-collapsed-label').textContent = `Paso ${sim.stepIdx+1}/${c.steps.length}: ${step.title} (${Math.round(sim.stepProgress*100)}%)`;
+    document.getElementById('step-bars').innerHTML = c.steps.map((_, i) =>
+      `<span class="step-seg ${i<sim.stepIdx?'done':i===sim.stepIdx?'curr':''}"></span>`
+    ).join('') + `<span style="font-size:10px;color:var(--text-dim);margin-left:4px;">${sim.stepIdx+1}/${c.steps.length}</span>`;
+    document.getElementById('step-title').textContent = step.title;
+    document.getElementById('step-instruction').textContent = step.inst;
+    document.getElementById('step-tool-line').textContent = `Herramienta: ${TOOLS[step.tool].name}`;
+    document.getElementById('step-gesture-line').textContent = `${step.coach} · Meta: ${TOOLS[step.tool].angle}`;
+    show('step-rationale-box', sim.showRationale);
+    document.getElementById('step-rationale-box').textContent = `Base clínica: ${step.why}`;
+    const pct = Math.round(sim.stepProgress * 100);
+    document.getElementById('step-progress-bar').style.width = `${pct}%`;
+    document.getElementById('step-progress-pct').textContent = `${pct}%`;
+
+    show('hud-mid-row', master && (p.hudShowTelemetry || p.hudShowCameraBars));
+    show('hud-telemetry-btn', p.hudShowTelemetry);
+    document.getElementById('tel-dot').style.background = indCol;
+    const statusMap = { READY:'Listo', OPTIMAL:'Técnica Óptima', ANGLE_WARNING:'Ángulo Incorrecto', PRESSURE_WARNING:'Presión Excesiva' };
+    document.getElementById('tel-text').textContent = sim.cTel
+      ? `${sim.currentAngle}°`
+      : `${statusMap[sim.indicator]} · ${sim.currentAngle}° · F:${Math.round(sim.pressure*100)}%`;
+
+    show('btn-toggle-cam-bars', p.hudShowCameraBars);
+    document.getElementById('cam-bars-label').textContent = sim.cCamBars ? 'Vistas' : 'Ocultar vistas';
+    document.getElementById('cam-bars-arrow').textContent = sim.cCamBars ? '▼' : '▲';
+    show('hud-camera-bars', master && p.hudShowCameraBars && !sim.cCamBars);
+
+    show('hud-zoom-dock', master && p.hudShowZoomControls && !sim.cZoom);
+    show('zoom-expand-tab', master && p.hudShowZoomControls && sim.cZoom);
+
+    show('hud-right-dock', master && p.hudShowRightDock && !sim.cRight);
+    show('right-expand-tab', master && p.hudShowRightDock && sim.cRight);
+    document.getElementById('btn-toggle-mouth').classList.toggle('active-mint', p.showFullMouth);
+    document.getElementById('mouth-btn-lbl').textContent = p.showFullMouth ? 'Boca Real' : 'Solo Dientes';
+    document.getElementById('btn-toggle-nerves').classList.toggle('active-yellow', sim.showInternalAnatomy);
+    document.getElementById('nerves-btn-lbl').textContent = sim.showInternalAnatomy ? 'Nervios ON' : 'Nervios';
+    document.getElementById('btn-toggle-cam-mode').classList.toggle('active-mint', sim.isCameraMode);
+    document.getElementById('cam-mode-lbl').textContent = sim.isCameraMode ? 'Cámara 3D' : 'Rotar 3D';
+    document.getElementById('btn-open-repair').classList.toggle('highlight-green', (sim.angleWarn+sim.forceWarn+sim.wrongTool)>0);
+    document.getElementById('repair-btn-lbl').textContent = p.learnedAiFixes.length ? `IA (${p.learnedAiFixes.length})` : 'Arreglar';
+
+    show('nerves-banner', master && sim.showInternalAnatomy);
+    show('ai-repair-banner', master && Boolean(sim.repairBanner));
+    if (sim.repairBanner) document.getElementById('ai-repair-banner-txt').textContent = sim.repairBanner;
+
+    show('hud-feedback-pill', master && p.hudShowFeedbackBanner && !sim.cFeedback);
+    show('feedback-expand-btn', master && p.hudShowFeedbackBanner && sim.cFeedback);
+    const fb = document.getElementById('hud-feedback-pill');
+    fb.className = `feedback-pill ${sim.feedbackTone}`;
+    document.getElementById('feedback-text').textContent = sim.feedbackText;
+
+    show('hud-tilt-strip', master && p.hudShowTiltSlider && !sim.cTilt);
+    show('tilt-expand-btn', master && p.hudShowTiltSlider && sim.cTilt);
+    document.getElementById('tilt-deg-lbl').textContent = `${sim.currentAngle}°`;
+    document.getElementById('tilt-deg-lbl').style.color = indCol;
+    document.getElementById('tilt-expand-deg').textContent = `${sim.currentAngle}°`;
+
+    show('hud-tool-tray', master && p.hudShowToolTray && !sim.cTray);
+    show('tray-expand-btn', master && p.hudShowToolTray && sim.cTray);
+    document.getElementById('tray-expand-lbl').textContent = `${TOOLS[sim.activeTool].short} · Ver instrumentos`;
+
+    document.getElementById('btn-sim-sound').style.color = p.soundEnabled ? 'var(--mint)' : 'var(--text-dim)';
+  }
+
+  /* ======================== HUD & SIM BUTTONS ======================== */
+  const bind = (id, fn) => { const el = document.getElementById(id); if (el) el.onclick = fn; };
+  bind('btn-sim-back', closeSimulator);
+  bind('btn-sim-back-mini', closeSimulator);
+  bind('btn-sim-restart', () => sim.activeCase && startCase(sim.activeCase));
+  bind('btn-sim-sound', () => { appState.prefs.soundEnabled = !appState.prefs.soundEnabled; saveState(); updateSimHUD(); });
+  bind('btn-clean-mode', () => { sim.cleanMode = true; updateSimHUD(); });
+  bind('btn-expand-all', () => { if (sim.cleanMode) sim.cleanMode = false; else sim.cHeader = false; updateSimHUD(); });
+  bind('btn-collapse-header', () => { sim.cHeader = true; updateSimHUD(); });
+  bind('btn-collapse-step', () => { sim.cStep = true; updateSimHUD(); });
+  bind('btn-expand-step', () => { sim.cStep = false; updateSimHUD(); });
+  bind('btn-rationale', () => { sim.showRationale = !sim.showRationale; updateSimHUD(); });
+  bind('hud-telemetry-btn', () => { sim.cTel = !sim.cTel; updateSimHUD(); });
+  bind('btn-toggle-cam-bars', () => { sim.cCamBars = !sim.cCamBars; updateSimHUD(); });
+  bind('btn-zoom-in', () => { sim.tZoom = clamp(sim.tZoom - 0.55, 1.45, 7.6); });
+  bind('btn-zoom-out', () => { sim.tZoom = clamp(sim.tZoom + 0.55, 1.45, 7.6); });
+  bind('btn-focus-tooth', focusTargetTooth);
+  bind('btn-collapse-zoom', () => { sim.cZoom = true; updateSimHUD(); });
+  bind('zoom-expand-tab', () => { sim.cZoom = false; updateSimHUD(); });
+  bind('btn-collapse-right', () => { sim.cRight = true; updateSimHUD(); });
+  bind('right-expand-tab', () => { sim.cRight = false; updateSimHUD(); });
+  bind('btn-toggle-mouth', () => {
+    appState.prefs.showFullMouth = !appState.prefs.showFullMouth;
+    if (appState.prefs.showFullMouth && appState.prefs.mouthDetailLevel === 0) appState.prefs.mouthDetailLevel = 2;
+    saveState(); updateSimHUD();
+  });
+  bind('btn-toggle-nerves', () => { sim.showInternalAnatomy = !sim.showInternalAnatomy; updateSimHUD(); });
+  bind('btn-toggle-cam-mode', () => { sim.isCameraMode = !sim.isCameraMode; updateSimHUD(); renderToolTray(); });
+  bind('hud-feedback-pill', () => { sim.cFeedback = true; updateSimHUD(); });
+  bind('feedback-expand-btn', () => { sim.cFeedback = false; updateSimHUD(); });
+  bind('btn-collapse-tilt', () => { sim.cTilt = true; updateSimHUD(); });
+  bind('tilt-expand-btn', () => { sim.cTilt = false; updateSimHUD(); });
+  bind('btn-collapse-tray', () => { sim.cTray = true; updateSimHUD(); });
+  bind('tray-expand-btn', () => { sim.cTray = false; updateSimHUD(); });
+  bind('btn-sim-settings', () => openSettingsModal());
+  bind('btn-sim-settings-mini', () => openSettingsModal());
+  bind('btn-open-ai', () => openAiInstructorModal());
+  bind('btn-open-repair', () => openRepairModal());
+  bind('ai-repair-banner', () => { sim.repairBanner = null; updateSimHUD(); });
+  document.getElementById('tilt-slider').oninput = e => {
+    sim.tiltOffset = Number(e.target.value);
+    const tool = TOOLS[sim.activeTool];
+    sim.currentAngle = clamp(Math.round(computeOptimalAngle(sim.activeTool) + sim.tiltOffset), 0, 95);
+    updateSimHUD();
+  };
+
+  /* ======================== MODALS ======================== */
+  const modalRoot = document.getElementById('modal-root');
+  function closeModal() { modalRoot.classList.add('hidden'); modalRoot.innerHTML = ''; }
+  function showModal(html, bindFn) {
+    modalRoot.innerHTML = `<div class="modal-backdrop" id="m-bg">${html}</div>`;
+    modalRoot.classList.remove('hidden');
+    document.getElementById('m-bg').onclick = e => { if (e.target.id === 'm-bg') closeModal(); };
+    if (bindFn) bindFn();
+  }
+
+  function openAiInstructorModal(customAnswer = null) {
+    const c = sim.activeCase; if (!c) return;
+    const step = c.steps[sim.stepIdx];
+    const good = sim.indicator === 'OPTIMAL' ? 'Excelente ángulo y presión controlada sobre el tejido.' : 'Mantienes buen avance en la secuencia clínica.';
+    const fix = sim.angleWarn > 0 ? `Ajusta la inclinación de ${TOOLS[step.tool].name} al rango ${TOOLS[step.tool].angle}.` :
+                sim.forceWarn > 0 ? 'Reduce la velocidad/fuerza de deslizamiento sobre la superficie.' : 'Continúa dentro del anillo guía luminoso.';
+    showModal(`<div class="modal-card">
+      <div class="row-between">
+        <div><h3 class="title-md">🧠 Instructor Clínico IA</h3><div class="subtitle">Evaluación de técnica en vivo</div></div>
+        <button class="icon-btn" id="m-close" style="width:36px;height:36px;">✕</button>
+      </div>
+      <div class="notice-banner">Modo autónomo local: esta versión HTML portátil incluye coaching clínico offline instantáneo sin requerir conexión ni claves API.</div>
+      <div class="info-block green"><span style="font-size:11px;font-weight:700;color:var(--green);">Lo que estás haciendo bien</span><span style="font-size:13px;">${esc(good)}</span></div>
+      <div class="info-block amber"><span style="font-size:11px;font-weight:700;color:var(--amber);">Qué debes corregir</span><span style="font-size:13px;">${esc(fix)}</span></div>
+      <div class="info-block"><span style="font-size:11px;font-weight:700;color:var(--mint);">Paso actual: ${esc(step.title)}</span><span style="font-size:13px;">${esc(step.why)}</span></div>
+      ${customAnswer ? `<div class="info-block cyan"><span style="font-size:11px;font-weight:700;color:var(--cyan);">Respuesta</span><span style="font-size:13px;">${esc(customAnswer)}</span></div>` : ''}
+      <div class="row">
+        <input class="text-input grow" id="ai-q" placeholder="Pregunta al instructor...">
+        <button class="btn btn-primary btn-sm" id="ai-send">Enviar</button>
+      </div>
+      <button class="btn btn-outline" id="ai-go-repair">🛠️ ¿Viste un error o fallo? Arreglar con IA</button>
+    </div>`, () => {
+      bind('m-close', closeModal);
+      bind('ai-go-repair', () => openRepairModal());
+      bind('ai-send', () => {
+        const q = document.getElementById('ai-q').value.trim();
+        if (!q) return;
+        const ans = q.toLowerCase().includes('ángulo') || q.toLowerCase().includes('angulo')
+          ? `Usa la barra inferior de inclinación o activa el Estabilizador Angular en Arreglar IA. Meta actual: ${TOOLS[step.tool].angle}.`
+          : q.toLowerCase().includes('infecc') || q.toLowerCase().includes('pus')
+          ? 'En abscesos siempre anestesia primero la encía sana periférica, incide en declive, desbrida, lava con clorhexidina 0.12% y deja drenaje abierto.'
+          : `Para "${step.title}", usa ${TOOLS[step.tool].name}: ${step.coach}.`;
+        openAiInstructorModal(ans);
+      });
+    });
+  }
+
+  function applyRepairRule(issueText) {
+    const t = (issueText || '').toLowerCase();
+    let ruleId = 'AUTO_SYNC_STEP_TOOL';
+    if (t.includes('ángulo') || t.includes('angulo')) ruleId = 'AUTO_CALIBRATE_ANGLE';
+    else if (t.includes('presión') || t.includes('presion') || t.includes('sensible')) ruleId = 'PRESSURE_DAMPENING';
+    else if (t.includes('cámara') || t.includes('camara') || t.includes('enfocada')) ruleId = 'SAFE_FRAMING_LOCK';
+    else if (t.includes('nervio') || t.includes('raíz') || t.includes('raiz')) ruleId = 'NERVE_ANATOMY_GUARD';
+
+    if (!appState.prefs.learnedAiFixes.includes(ruleId)) appState.prefs.learnedAiFixes.push(ruleId);
+    saveState();
+
+    sim.repairedCount++;
+    sim.tiltOffset = 0; document.getElementById('tilt-slider').value = '0';
+    sim.activeTool = sim.activeCase.steps[sim.stepIdx].tool;
+    focusTargetTooth();
+    if (ruleId === 'NERVE_ANATOMY_GUARD') sim.showInternalAnatomy = true;
+    const rule = AI_FIX_RULES[ruleId];
+    sim.repairBanner = `Reparado: ${rule.title} activado`;
+    sim.repairLog.unshift(rule.title);
+    clearTimeout(sim.repairBannerTimer);
+    sim.repairBannerTimer = setTimeout(() => { sim.repairBanner = null; updateSimHUD(); }, 4500);
+    renderToolTray(); updateSimHUD();
+    openRepairModal(`Se aplicó "${rule.title}" y se calibró el enfoque 3D.`);
+  }
+
+  function openRepairModal(lastMsg = null) {
+    const quick = ['El paso no avanza','Cámara mal enfocada','Ángulo falla','Presión muy sensible','Herramienta bloqueada','Nervios no se ven bien'];
+    showModal(`<div class="modal-card">
+      <div class="row-between">
+        <div><h3 class="title-md">🛠️ Auto-Reparación IA</h3><div class="subtitle">Corrige fallos al instante y evita que se repitan</div></div>
+        <button class="icon-btn" id="m-close" style="width:36px;height:36px;">✕</button>
+      </div>
+      <div class="card-el row-between">
+        <div class="col" style="gap:2px;">
+          <span style="font-size:12px;font-weight:700;color:var(--mint);">Vigilancia automática activa</span>
+          <span style="font-size:11px;color:var(--text-dim);">Reparaciones: ${sim.repairedCount} · Reglas activas: ${appState.prefs.learnedAiFixes.length}</span>
+        </div>
+        ${appState.prefs.learnedAiFixes.length ? `<button class="btn btn-outline btn-sm" id="rep-clear">Restablecer</button>` : ''}
+      </div>
+      ${lastMsg ? `<div class="info-block green"><span style="font-size:12px;color:#6ee7b7;">✓ ${esc(lastMsg)}</span></div>` : ''}
+      <div class="row wrap">${quick.map(q => `<button class="chip-btn" data-q="${esc(q)}">${esc(q)}</button>`).join('')}</div>
+      <div class="row">
+        <input class="text-input grow" id="rep-input" placeholder="Describe otro fallo...">
+        <button class="btn btn-green btn-sm" id="rep-run">Arreglar</button>
+      </div>
+      ${appState.prefs.learnedAiFixes.map(id => {
+        const r = AI_FIX_RULES[id];
+        return r ? `<div class="info-block green"><strong style="font-size:12px;">${r.title}</strong><span style="font-size:11px;color:#a7f3d0;">${r.desc}</span></div>` : '';
+      }).join('')}
+    </div>`, () => {
+      bind('m-close', closeModal);
+      bind('rep-clear', () => { appState.prefs.learnedAiFixes = []; saveState(); updateSimHUD(); openRepairModal('Reglas restablecidas.'); });
+      bind('rep-run', () => applyRepairRule(document.getElementById('rep-input').value));
+      modalRoot.querySelectorAll('[data-q]').forEach(b => b.onclick = () => applyRepairRule(b.dataset.q));
+    });
+  }
+
+  function showDebriefModal(entry, promo) {
+    const stars = '★'.repeat(entry.stars) + '☆'.repeat(3 - entry.stars);
+    showModal(`<div class="modal-card">
+      <div class="row-between">
+        <div><h3 class="title-lg">Informe Clínico Final</h3><div class="subtitle">${esc(entry.title)} · ${esc(entry.patientName)}</div></div>
+        <span class="pill pill-green">+$${entry.fee} USD</span>
+      </div>
+      <div class="card-el row-between">
+        <div>
+          <div style="font-size:11px;color:var(--text-dim);">PRECISIÓN GLOBAL</div>
+          <div style="font-size:32px;font-weight:900;color:var(--mint);">${entry.accuracy}%</div>
+          <div style="font-size:11px;color:var(--text-dim);">Tiempo: ${fmtTime(entry.elapsedSec)} · +${entry.xp} XP</div>
+        </div>
+        <div style="font-size:28px;color:#fbbf24;letter-spacing:2px;">${stars}</div>
+      </div>
+      ${promo ? `<div class="info-block green"><strong>🎉 ¡Ascenso a ${promo.title}!</strong><span style="font-size:12px;">Has desbloqueado casos de Nivel ${promo.maxLevel}.</span></div>` : ''}
+      ${[['Preservación Tisular',entry.tissue,'#2ee6d6'],['Control de Presión',entry.pressure,'#38bdf8'],['Angulación Instrumental',entry.angle,'#a78bfa'],['Secuencia Clínica',entry.seq,'#10b981']].map(([lbl,val,col]) =>
+        `<div class="col" style="gap:3px;"><div class="row-between" style="font-size:12px;"><span>${lbl}</span><strong style="color:${col};">${val}%</strong></div><div class="progress-track"><div class="progress-fill" style="width:${val}%;background:${col};"></div></div></div>`
+      ).join('')}
+      <div class="row" style="gap:8px;">
+        <button class="btn btn-outline grow" id="db-retry">Repetir</button>
+        <button class="btn btn-teal grow" id="db-next">Siguiente Caso</button>
+      </div>
+      <button class="btn btn-outline" id="db-home">Volver a Clínica</button>
+    </div>`, () => {
+      bind('db-retry', () => { closeModal(); startCase(sim.activeCase); });
+      bind('db-next', () => {
+        closeModal();
+        const order = ['cleaning','filling','extraction','infection'];
+        const nextType = order[(order.indexOf(entry.procId) + 1) % order.length];
+        startCase(makeSpecialCase(nextType, entry.level));
+      });
+      bind('db-home', () => { closeModal(); closeSimulator(); });
+    });
+  }
+
+  function openSettingsModal() {
+    showModal(`<div class="modal-card settings-modal" id="settings-overlay-host"></div>`, () => {
+      renderSettingsInto(document.getElementById('settings-overlay-host'), closeModal);
+    });
+  }
+
+  /* ======================== DOWNLOAD SELF COPY ======================== */
+  function downloadSelfHtml() {
+    const html = '<!DOCTYPE html>\n' + document.documentElement.outerHTML;
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'OdontoSim3D.html';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  }
+
+  /* ======================== MAIN TABS RENDER ======================== */
+  function renderClinicTab() {
+    const rank = getRank();
+    const lvl = appState.prefs.selectedKnowledgeLevel;
+    const avg = appState.prog.patients ? Math.round(appState.prog.sumAcc / appState.prog.patients) : 0;
+    const schedule = generateSchedule(lvl, appState.currentDay);
+    const host = document.getElementById('tab-clinic');
+
+    host.innerHTML = `
+      <div class="hero-header">
+        <div class="brand-row">
+          <div class="brand-icon">🦷</div>
+          <div>
+            <h1 class="title-lg">OdontoSim 3D</h1>
+            <div class="subtitle">${rank.badge} · Día ${appState.currentDay}</div>
+          </div>
+        </div>
+        <button class="btn btn-primary btn-sm" id="btn-dl-html">⬇ Descargar HTML</button>
+      </div>
+
+      <div class="stats-grid">
+        <div class="stat-box"><div class="stat-val">${appState.prog.xp}</div><div class="stat-lbl">Experiencia XP</div></div>
+        <div class="stat-box"><div class="stat-val">${appState.prog.patients}</div><div class="stat-lbl">Pacientes</div></div>
+        <div class="stat-box"><div class="stat-val">${avg}%</div><div class="stat-lbl">Precisión Media</div></div>
+        <div class="stat-box"><div class="stat-val">$${appState.prog.earnings}</div><div class="stat-lbl">Ingresos USD</div></div>
+      </div>
+
+      <div class="card">
+        <div class="row-between">
+          <div><div class="title-md">Nivel Clínico</div><div class="subtitle">${LEVELS[lvl].note}</div></div>
+          <span class="pill pill-mint">${LEVELS[lvl].badge}</span>
+        </div>
+        <div class="seg-row">
+          ${[1,2,3].map(n => {
+            const unlocked = isLevelUnlocked(n);
+            return `<button class="seg-btn ${lvl===n?'active':''} ${unlocked?'':'locked'}" data-lvl="${n}">
+              ${unlocked?'':'🔒 '}${LEVELS[n].title}
+            </button>`;
+          }).join('')}
+        </div>
+        <div class="row wrap" style="gap:6px;">
+          <button class="btn btn-outline btn-sm" id="btn-emg">🚨 Urgencia</button>
+          <button class="btn btn-outline btn-sm" id="btn-next-day">Siguiente Día →</button>
+          <button class="btn btn-teal btn-sm" id="btn-quick-clean">Práctica: Limpieza</button>
+          <button class="btn btn-teal btn-sm" id="btn-quick-fill">Empaste</button>
+          <button class="btn btn-teal btn-sm" id="btn-quick-ext">Exodoncia</button>
+          <button class="btn btn-teal btn-sm" id="btn-quick-inf">Infección</button>
+        </div>
+      </div>
+
+      <div class="row-between"><h2 class="title-md">Agenda Clínica · Día ${appState.currentDay}</h2><span class="pill">${schedule.length} casos</span></div>
+      <div class="case-grid" id="case-grid">
+        ${schedule.map(c => {
+          const done = appState.prog.completedIds.includes(c.id);
+          const proc = PROCEDURES[c.procId];
+          return `<div class="case-card ${done?'done':''}">
+            <div class="row">
+              <div class="avatar" style="background:${avatarColor(c.patientName)}">${initials(c.patientName)}</div>
+              <div class="grow" style="min-width:0;">
+                <div class="title-sm">${esc(c.patientName)}</div>
+                <div class="subtitle">${esc(c.slot)} · ${esc(c.toothLabel)}</div>
+              </div>
+              <span class="pill" style="color:${proc.color};border-color:${proc.color}55;">${proc.badge}</span>
+            </div>
+            <div>
+              <div class="title-sm" style="color:#fff;">${esc(c.title)}</div>
+              <div class="subtitle">${c.steps.length} pasos clínicos · $${c.fee} USD ${c.requiresNerve ? '· 🧬 Neurovascular' : ''}</div>
+            </div>
+            <button class="btn ${done?'btn-outline':'btn-primary'}" data-start-case="${esc(c.id)}">${done?'✓ Practicar de nuevo':'Iniciar Procedimiento 3D'}</button>
+          </div>`;
+        }).join('')}
+      </div>
+    `;
+
+    bind('btn-dl-html', downloadSelfHtml);
+    bind('btn-emg', () => startCase(makeSpecialCase(['infection','extraction','filling'][Math.floor(Math.random()*3)], lvl, true)));
+    bind('btn-next-day', () => { appState.currentDay++; saveState(); renderClinicTab(); });
+    bind('btn-quick-clean', () => startCase(makeSpecialCase('cleaning', lvl)));
+    bind('btn-quick-fill', () => startCase(makeSpecialCase('filling', lvl)));
+    bind('btn-quick-ext', () => startCase(makeSpecialCase('extraction', lvl)));
+    bind('btn-quick-inf', () => startCase(makeSpecialCase('infection', lvl)));
+    host.querySelectorAll('[data-lvl]').forEach(b => b.onclick = () => {
+      const n = Number(b.dataset.lvl);
+      if (isLevelUnlocked(n)) { appState.prefs.selectedKnowledgeLevel = n; saveState(); renderClinicTab(); }
+    });
+    host.querySelectorAll('[data-start-case]').forEach(b => b.onclick = () => {
+      const found = schedule.find(x => x.id === b.dataset.startCase);
+      if (found) startCase(found);
+    });
+  }
+
+  function renderHistoryTab() {
+    const host = document.getElementById('tab-history');
+    if (!appState.history.length) {
+      host.innerHTML = `<div class="card" style="align-items:center;text-align:center;padding:34px 18px;">
+        <div style="font-size:40px;">📋</div>
+        <h2 class="title-md">Sin procedimientos registrados aún</h2>
+        <div class="subtitle">Completa un caso en la Clínica para guardar puntuación, tiempos y errores técnicos.</div>
+      </div>`;
+      return;
+    }
+    host.innerHTML = `<div class="row-between"><h1 class="title-lg">Historial Clínico</h1><span class="pill pill-mint">${appState.history.length} casos</span></div>` +
+      appState.history.map(h => `<div class="card">
+        <div class="row-between">
+          <div><div class="title-sm">${esc(h.title)}</div><div class="subtitle">${esc(h.patientName)} · ${esc(h.toothLabel)} · ${esc(h.date)}</div></div>
+          <span class="pill ${h.accuracy>=85?'pill-green':h.accuracy>=65?'pill-amber':'pill-red'}">${h.accuracy}%</span>
+        </div>
+        <div class="row wrap" style="font-size:11px;color:var(--text-dim);gap:12px;">
+          <span>Tejido: ${h.tissue}%</span><span>Presión: ${h.pressure}%</span><span>Ángulo: ${h.angle}%</span>
+          <span>Errores: ${h.errors}</span><span>${fmtTime(h.elapsedSec)}</span>
+        </div>
+      </div>`).join('');
+  }
+
+  function renderAtlasTab() {
+    const host = document.getElementById('tab-atlas');
+    host.innerHTML = `<div><h1 class="title-lg">Atlas Dental Anatómico</h1><div class="subtitle">Capas dentales, periodonto y guía rápida de instrumentos</div></div>` +
+      ANATOMY_LAYERS.map(l => `<div class="card" style="border-left:4px solid ${l.color};">
+        <div class="row-between"><div><div class="title-md">${l.name}</div><div class="subtitle">${l.sub}</div></div><span class="pill" style="color:${l.color};border-color:${l.color}55;">${l.role}</span></div>
+        <div style="font-size:13px;color:var(--text-mid);line-height:1.4;">${l.desc}</div>
+        <div class="info-block" style="border-color:${l.color}44;"><span style="font-size:11px;font-weight:700;color:${l.color};">Consejo clínico</span><span style="font-size:12px;">${l.tip}</span></div>
+      </div>`).join('') +
+      `<h2 class="title-md" style="margin-top:6px;">Guía de Instrumental</h2><div class="case-grid">` +
+      Object.values(TOOLS).map(t => `<div class="card-el col"><div class="row"><span>${t.icon}</span><strong style="font-size:13px;">${t.name}</strong></div><span style="font-size:11px;color:var(--mint);">Ángulo ideal: ${t.angle}</span><span style="font-size:12px;color:var(--text-dim);">${t.hint}</span></div>`).join('') +
+      `</div>`;
+  }
+
+  function renderSettingsInto(host, onClose = null) {
+    const p = appState.prefs;
+    const sw = (key, title, sub='') => `<div class="switch-row" data-sw="${key}">
+      <div class="col grow" style="gap:2px;"><span style="font-size:13px;font-weight:600;">${title}</span>${sub?`<span style="font-size:11px;color:var(--text-dim);">${sub}</span>`:''}</div>
+      <div class="switch ${p[key]?'on':''}"></div>
+    </div>`;
+    const seg = (title, key, opts) => `<div class="col"><span style="font-size:12px;font-weight:700;color:var(--text-mid);">${title}</span>
+      <div class="seg-row">${opts.map(([lbl,val]) => `<button class="seg-btn ${Math.abs(p[key]-val)<0.05?'active':''}" data-seg="${key}" data-val="${val}">${lbl}</button>`).join('')}</div></div>`;
+
+    host.innerHTML = `
+      <div class="row-between">
+        <div><h1 class="title-lg">⚙️ Configuración</h1><div class="subtitle">Fluidez, calidad 3D, sensibilidad y paneles retráctiles</div></div>
+        ${onClose ? `<button class="icon-btn" id="st-close">✕</button>` : `<button class="btn btn-primary btn-sm" id="st-dl">⬇ HTML</button>`}
+      </div>
+
+      <div class="card">
+        <div class="title-md">Rendimiento por Gama de Celular</div>
+        ${['LOW','MEDIUM','HIGH'].map(id => {
+          const pr = QUALITY_PRESETS[id], act = p.qualityPreset === id;
+          return `<div class="preset-card ${act?'active':''}" data-preset-pick="${id}">
+            <div><div class="title-sm" style="color:${act?'var(--mint)':'#fff'}">${pr.label}</div><div class="subtitle">${pr.subtitle}</div></div>
+            ${act?'<span class="pill pill-mint">Activo</span>':''}
+          </div>`;
+        }).join('')}
+        ${p.qualityPreset==='CUSTOM'?'<div class="info-block green"><span style="font-size:12px;color:#6ee7b7;">Modo Personalizado activo</span></div>':''}
+      </div>
+
+      <div class="card">
+        <div class="title-md">Calidad Individual de Gráficos 3D</div>
+        ${seg('Resolución 3D','renderScale',[['55% Baja',0.55],['78% Media',0.78],['100% Alta',1.0]])}
+        ${seg('Cuadros por Segundo (FPS)','targetFps',[['30 FPS',30],['45 FPS',45],['60 FPS',60]])}
+        ${seg('Iluminación y Esmalte','shaderQuality',[['Básico',0],['Estándar',1],['Ultra',2]])}
+        ${seg('Partículas y Spray 3D','particleQuality',[['No',0],['Reducidas',1],['Completas',2]])}
+        ${seg('Detalle de Boca','mouthDetailLevel',[['Solo Dientes',0],['Con Lengua',1],['Boca Completa',2]])}
+        <div class="divider"></div>
+        ${sw('show3dGuideBeacon','Guía luminosa 3D en el diente','Anillo que indica dónde apoyar el dedo')}
+        ${sw('uiAnimationsEnabled','Animaciones de paneles','Desactiva para equipos lentos')}
+      </div>
+
+      <div class="card">
+        <div class="title-md">Fluidez, Cámara y Tacto</div>
+        <div class="col" style="gap:2px;">
+          <div class="row-between" style="font-size:13px;"><span>Sensibilidad Cámara y Zoom</span><strong style="color:var(--mint);">${Math.round(p.cameraSensitivity*100)}%</strong></div>
+          <input type="range" min="0.6" max="2.0" step="0.05" value="${p.cameraSensitivity}" data-sl="cameraSensitivity">
+        </div>
+        <div class="col" style="gap:2px;">
+          <div class="row-between" style="font-size:13px;"><span>Rapidez de Procedimientos</span><strong style="color:var(--mint);">${Math.round(p.toolSpeedMultiplier*100)}%</strong></div>
+          <input type="range" min="0.7" max="1.8" step="0.05" value="${p.toolSpeedMultiplier}" data-sl="toolSpeedMultiplier">
+        </div>
+        <div class="divider"></div>
+        ${sw('touchAssistEasy','Asistencia Táctil Amplia','Facilita tocar justo donde indica el instructor')}
+        ${sw('autoFocusToothOnStep','Auto-enfocar diente al cambiar paso')}
+        ${sw('guidedMode','Modo Clínico Guiado')}
+        ${sw('soundEnabled','Sonido Clínico 3D')}
+        ${sw('hapticsEnabled','Vibración Háptica')}
+      </div>
+
+      <div class="card">
+        <div class="title-md">Información en Pantalla y Retracción</div>
+        ${sw('autoRetractHudOnTouch','Retraer paneles al tocar el diente','Oculta todo mientras operas')}
+        ${sw('startInCleanMode','Iniciar casos en Modo Limpio','Empieza con todo retraído')}
+        <div class="row">
+          <button class="btn btn-outline btn-sm grow" id="hud-all-on">Mostrar todos</button>
+          <button class="btn btn-danger-outline btn-sm grow" id="hud-min">Mínimo esencial</button>
+        </div>
+        <div class="divider"></div>
+        ${sw('hudShowHeaderBar','Barra superior (paciente y tejido)')}
+        ${sw('hudShowStepGuide','Tarjeta de guía paso a paso')}
+        ${sw('hudShowTelemetry','Chip de telemetría (ángulo y fuerza)')}
+        ${sw('hudShowCameraBars','Vistas de cámara y zonas de boca')}
+        ${sw('hudShowZoomControls','Botones de Zoom y Enfoque')}
+        ${sw('hudShowRightDock','Dock derecho (IA, Arreglar, Boca, Nervios)')}
+        ${sw('hudShowFeedbackBanner','Banner inferior de indicaciones')}
+        ${sw('hudShowTiltSlider','Barra de inclinación manual')}
+        ${sw('hudShowToolTray','Bandeja de instrumentos')}
+      </div>
+
+      <button class="btn btn-danger-outline" id="st-reset">↺ Restablecer configuración recomendada</button>
+    `;
+
+    const rerender = () => { saveState(); syncSimPrefs(); renderSettingsInto(host, onClose); };
+    if (onClose) bind('st-close', onClose); else bind('st-dl', downloadSelfHtml);
+    host.querySelectorAll('[data-preset-pick]').forEach(el => el.onclick = () => { applyPreset(el.dataset.presetPick); renderSettingsInto(host, onClose); });
+    host.querySelectorAll('[data-sw]').forEach(el => el.onclick = () => {
+      const k = el.dataset.sw; appState.prefs[k] = !appState.prefs[k];
+      if (k==='uiAnimationsEnabled') appState.prefs.qualityPreset = 'CUSTOM';
+      rerender();
+    });
+    host.querySelectorAll('[data-seg]').forEach(el => el.onclick = () => {
+      const k = el.dataset.seg, v = Number(el.dataset.val);
+      appState.prefs[k] = v; appState.prefs.qualityPreset = 'CUSTOM';
+      if (k === 'mouthDetailLevel') appState.prefs.showFullMouth = v > 0;
+      rerender();
+    });
+    host.querySelectorAll('[data-sl]').forEach(el => el.oninput = () => {
+      appState.prefs[el.dataset.sl] = Number(el.value); saveState(); syncSimPrefs();
+      el.previousElementSibling.querySelector('strong').textContent = `${Math.round(el.value*100)}%`;
+    });
+    const hudKeys = ['hudShowHeaderBar','hudShowStepGuide','hudShowTelemetry','hudShowCameraBars','hudShowZoomControls','hudShowRightDock','hudShowFeedbackBanner','hudShowTiltSlider','hudShowToolTray'];
+    bind('hud-all-on', () => { hudKeys.forEach(k => appState.prefs[k] = true); rerender(); });
+    bind('hud-min', () => { hudKeys.forEach(k => appState.prefs[k] = (k==='hudShowZoomControls' || k==='hudShowToolTray')); rerender(); });
+    bind('st-reset', () => { appState.prefs = Object.assign({}, DEFAULT_PREFS); rerender(); });
+  }
+
+  function renderAllTabs() {
+    renderClinicTab();
+    renderHistoryTab();
+    renderAtlasTab();
+    renderSettingsInto(document.getElementById('tab-settings'), null);
+  }
+
+  // Tab Navigation
+  document.querySelectorAll('.nav-btn').forEach(btn => {
+    btn.onclick = () => {
+      const target = btn.dataset.tab;
+      document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b === btn));
+      ['clinic','history','atlas','settings'].forEach(id => {
+        document.getElementById(`tab-${id}`).classList.toggle('hidden', id !== target);
+      });
+      if (target === 'settings') renderSettingsInto(document.getElementById('tab-settings'), null);
+      if (target === 'history') renderHistoryTab();
+      document.getElementById('main-content').scrollTop = 0;
+    };
+  });
+
+  // Boot
+  renderAllTabs();
+  window.addEventListener('resize', resizeCanvas);
+})();
+</script>
+</body>
+</html>

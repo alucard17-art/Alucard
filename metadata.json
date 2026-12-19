@@ -1,0 +1,6 @@
+{
+  "name": "OdontoSim 3D",
+  "description": "Simulador interactivo 3D de odontología clínica para practicar limpiezas, empastes y extracciones con herramientas táctiles y guía técnica paso a paso.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
